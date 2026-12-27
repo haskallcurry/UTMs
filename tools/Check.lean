@@ -61,6 +61,26 @@ open UTMs
 #check Binary14.Poly.length_eq
 #check Binary14.Poly.run_correct
 #check Binary14.Poly.packets_correct
+#check Binary14.Route.same_monitor
+#check Binary14.Route.monitor_time
+#check Binary14.Compact.Rules.trace
+#check Binary14.Poly.full_trace
+#check Binary14.Poly.with_reader
+#check Binary14.Poly.reader_primrec
+#check Binary14.Poly.checkpoint_next
+#check Binary14.Poly.timed_reader
+#check Binary14.Poly.predict_correct
+#check Binary14.Poly.inspect_correct
+#check Binary14.Watch.Recorder.follows
+#check Binary14.Watch.Recorder.projects
+#check Binary14.Poly.recorded_output
+#check Binary14.Poly.recorded_answer
+#check Binary14.Poly.record_correct
+#check Binary14.Poly.record_eq
+#check Binary14.Poly.Example.sweep_forever
+#check Binary14.Poly.Example.sweep_trace
+#check Binary14.Poly.Example.one_record
+#check Binary14.Poly.Example.thirteen
 #check Binary14.Poly.Example.by_source
 #check Binary14.Poly.Example.by_packets
 #check Binary14.Poly.Example.self_correct
@@ -163,6 +183,26 @@ open UTMs
 #print axioms Binary14.Poly.length_eq
 #print axioms Binary14.Poly.run_correct
 #print axioms Binary14.Poly.packets_correct
+#print axioms Binary14.Route.same_monitor
+#print axioms Binary14.Route.monitor_time
+#print axioms Binary14.Compact.Rules.trace
+#print axioms Binary14.Poly.full_trace
+#print axioms Binary14.Poly.with_reader
+#print axioms Binary14.Poly.reader_primrec
+#print axioms Binary14.Poly.checkpoint_next
+#print axioms Binary14.Poly.timed_reader
+#print axioms Binary14.Poly.predict_correct
+#print axioms Binary14.Poly.inspect_correct
+#print axioms Binary14.Watch.Recorder.follows
+#print axioms Binary14.Watch.Recorder.projects
+#print axioms Binary14.Poly.recorded_output
+#print axioms Binary14.Poly.recorded_answer
+#print axioms Binary14.Poly.record_correct
+#print axioms Binary14.Poly.record_eq
+#print axioms Binary14.Poly.Example.sweep_forever
+#print axioms Binary14.Poly.Example.sweep_trace
+#print axioms Binary14.Poly.Example.one_record
+#print axioms Binary14.Poly.Example.thirteen
 #print axioms Binary14.Poly.Example.by_source
 #print axioms Binary14.Poly.Example.by_packets
 #print axioms Binary14.Poly.Example.self_correct
