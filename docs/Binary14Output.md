@@ -276,6 +276,8 @@ take $2^{91}$ cells. The numerical example is therefore checked by
 simulation at the packet level and by the unbounded Lean proof. The
 [random-access reader](Binary14Access.md) can inspect any part of the
 physical input for this example.
+The [compact compiler](Binary14Compact.md) has a different packet format
+and gap reader. It can write complete inputs to disk.
 
 Run these commands from the repository root.
 

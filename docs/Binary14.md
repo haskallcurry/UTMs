@@ -335,6 +335,8 @@ With $r,J,h$ as above, put $2^z=256h$. The program contains
 $2^{2z+2}$ commands, each represented by two cells. Even for $s=1$
 we have $r=2^{15}$, $J=2^{17}$ and $z=44$, so the program pairs alone
 occupy $2^{91}$ cells.
+The [four-position compiler](Binary14Compact.md) reduces this to
+$2^{28}$ cells and supports full binary export.
 
 For a running source with stack values $l$ and $r'$ the initial data
 takes another $18(l+r'+2)PH$ cells. For a halted source it is empty.

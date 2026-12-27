@@ -1,7 +1,8 @@
 """Cross-check tape14 --run against direct simulations of finite source tapes.
 
 Run lake build tape14 first. Requires Python 3.9 or later and enabled
-assertions. The physical tape is only accessed through the Lean reader.
+assertions. For the compact compiler this tests the arithmetic runner.
+Use check_compact14.py for execution of the serialized tape.
 """
 
 from collections import Counter
@@ -10,6 +11,7 @@ from subprocess import check_output
 
 from check_binary14 import ROOT, TABLE
 from check_output import decode_gap, decode_repeated, scale
+from run_compact14 import read_answer
 
 
 EXE = ROOT / '.lake/build/bin/tape14'
@@ -50,6 +52,18 @@ def measurements(lines, states, size, t, value, padded=False):
     return gap, events
 
 
+def compact_measurements(lines, n, s, t, value):
+    k = (46+420*n).bit_length()
+    H = (32 << k) << (2*k+10).bit_length()
+    bias = s if s < H else 27*s*156*H
+    p = sum(189*s*8**j for j in range(t)) + 75*s*8**t + value
+    gap = bias + (156*p+117)*H + 3
+    assert lines == [f'Halt after {t} simulated steps',
+                     f'Target D0 events  {(256*p+117)*H+1}',
+                     f'Target final gap  {gap}', f'Answer  {value}']
+    assert read_answer(gap) == value and cli('--read-compact', gap) == [str(value)]
+
+
 def check_source(rng):
     n = rng.randrange(1, 10)
     names = 'ABCDEFGHI'[:n]
@@ -65,15 +79,17 @@ def check_source(rng):
     head = rng.randrange(len(tape)+1)
     limit = rng.choice([0, 1, 5, 50])
     lines = cli(arg, tape[:head]+'@'+tape[head:], '--run', limit)
+    compact = cli('--compact', arg, tape[:head]+'@'+tape[head:], '--run', limit)
     result = run(table, 'A', tape, head, limit)
     if result is None:
-        assert lines[0].startswith(f'Still running after {limit} simulated steps.')
+        assert compact == lines and lines[0].startswith(f'Still running after {limit} simulated steps.')
         return 'limit'
     t, x, occupied = result
     y = sum(1 << (i-x) for i in occupied if i >= x)
     left = int(tape[:head] or '0', 2)
     right = int(tape[head+1:][::-1] or '0', 2)
     size = 1 << (left + right + 1).bit_length()
+    compact_measurements(compact, n, size, t, y)
     gap, _ = measurements(lines, n, size, t, y, padded=True)
     assert decode_gap(gap) == y and f'Answer  {y}' in lines
     return 'halt'
@@ -115,6 +131,12 @@ def main():
         raise RuntimeError('Assertions must be enabled')
     rng = Random(147)
     print('Binary sources', dict(Counter(check_source(rng) for _ in range(120))))
+    for k in [18, 19, 20, 64, 128]:
+        # Include both sides of the compact compiler's offset threshold.
+        value = (1 << k)-2
+        lines = cli('--compact', '------', '1'+bin(value)[2:][::-1], '--run', 0)
+        compact_measurements(lines, 1, 1 << k, 0, 2*value+1)
+    print('Compact offsets verified below, at and above the threshold')
     print('Fixed counts', dict(Counter(check_fixed(k) for k in range(96))))
     words = ['', '1', '11', '1101', '0110', '111010110110011', '1010111010101011011010']
     checks = Counter()

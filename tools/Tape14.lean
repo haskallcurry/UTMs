@@ -1,8 +1,9 @@
 import UTMs.Binary14.Fixed.Access
 import UTMs.Binary14.Fixed.Run
 import UTMs.Binary14.Result.Run
+import UTMs.Binary14.Compact.Run
 
-/-! Inspect a window of the compiled input without constructing the full tape. -/
+/-! Inspect a tape window, run a source, or export a compact binary input. -/
 
 open UTMs UTMs.Binary14
 open UTMs.Binary14.Counter
@@ -215,6 +216,66 @@ def runSource (s : Source) (limit : Nat) : IO Unit := do
     halt t g e
     IO.println s!"Answer  {y}"
 
+def compactSize (s : Source) : Nat :=
+  Compact.size s.n (Compact.letters s.config) s.config.tape.read
+
+def showCompact (s : Source) : IO Unit := do
+  let T := Compact.target s.machine
+  let cells := compactSize s
+  IO.println s!"{Compact.letters s.config} initial letters, {T.size} packet labels"
+  IO.println s!"{2^(T.depth+1)} program cells, {cells} cells including the trailing blank"
+  let pad := Compact.Buffer.padding cells
+  let unit := if pad == 1 then "bit" else "bits"
+  IO.println s!"{(cells+7)/8} bytes, {pad} padding {unit}"
+
+def exportCompact (s : Source) (path : String) (limitMiB : Nat) : IO Unit := do
+  showCompact s
+  let n := (compactSize s+7)/8
+  if n > limitMiB*2^20 then
+    throw (IO.userError s!"Output exceeds {limitMiB} MiB. Supply a larger MiB limit after the path.")
+  IO.FS.withFile path .writeNew fun file => do
+    let x := Compact.image s.machine s.config
+    x.emit file.write
+    file.flush
+  IO.println s!"Wrote {n} bytes to {path} in tape order, low bit first."
+
+def runCompact (s : Source) (limit : Nat) : IO Unit := do
+  match Compact.run s.machine s.config limit with
+  | .running => running limit
+  | .halts t g e y =>
+    halt t g e
+    IO.println s!"Answer  {y}"
+
+open Compact.Buffer in
+def checkCompact : IO Unit := do
+  let mut seed := 14
+  for d in [:11] do
+    for _ in [:10] do
+      let mut w := []
+      for _ in [:2^d] do
+        seed := (seed*1664525+1013904223)%2^32
+        w := (seed ≥ 2147483648 : Bool) :: w
+      let raw := literal (pairs w)
+      let actual := (raw.encodePairs d).finish
+      let expected := pairs (Grill13.encode d w)
+      unless unpack actual == expected ++ List.replicate (padding expected.length) false do
+        throw (IO.userError s!"Prefix-XOR mismatch at depth {d}.")
+  for i in [:16] do
+    for j in [:16] do
+      let a := List.replicate i true
+      let b := List.replicate j false ++ [true,false]
+      let im := Compact.Image.block (literal a) ++
+        Compact.Image.rep i (Compact.Image.block (literal b))
+      let w := a ++ copies i b
+      unless unpack im.output == w ++ List.replicate (padding w.length) false do
+        throw (IO.userError s!"Byte alignment mismatch at lengths {i}, {j}.")
+  let s ← parseSource "---1LA" "1"
+  let .running := Compact.run s.machine s.config 0 | throw (IO.userError "Unexpected early stop.")
+  let .halts 1 g e 2 := Compact.run s.machine s.config 1 | throw (IO.userError "Expected two.")
+  unless g == 129287847941 && e == 212125351937 && Compact.readGap g == 2 &&
+      compactSize s == 963641351 do throw (IO.userError "Unexpected compact run.")
+  IO.println "110 prefix-XOR programs, 256 byte alignments and the compact example verified"
+
 def checkRuns : IO Unit := do
   let .running := Fixed.run 6 12 | throw (IO.userError "Expected an unfinished run at step 12.")
   let .halts 13 gap events := Fixed.run 6 13 | throw (IO.userError "Expected six copies to halt.")
@@ -280,8 +341,10 @@ def check : IO Unit := do
   IO.println "Full tape windows, source-rule change and source head position verified"
   checkFixed
   checkRuns
+  checkCompact
 
 def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
+  lake exe tape14 --compact TABLE TAPE [--export FILE [MAX_MiB]]\n\
   lake exe tape14 --fixed COPIES [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --wrap WORD [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --from-events COUNT\n\
@@ -295,6 +358,8 @@ def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
   --from-events converts a final D0 count to the gap for --fixed and --wrap.\n\
   --fixed reads the fixed universal tape. --wrap encodes a fourteen-state input.\n\
   --unwrap recovers the inner run length from the final gap of a --wrap input.\n\
+  --compact measures the smaller tape. Use --run LIMIT to simulate the source.\n\
+  --export writes a new file, up to 1024 MiB by default. --read-compact GAP decodes the answer.\n\
   Use lake exe tape14 --check to run the finite cross-checks."
 
 end Tape14
@@ -304,6 +369,16 @@ def main (args : List String) : IO UInt32 := do
     match args with
     | ["--check"] => Tape14.check
     | ["--help"] => IO.println Tape14.usage
+    | ["--read-compact", gap] => IO.println (Compact.readGap (← Tape14.readNat gap))
+    | ["--compact", table, tape, "--run", limit] =>
+      Tape14.runCompact (← Tape14.parseSource table tape) (← Tape14.readNat limit)
+    | ["--compact", table, tape] =>
+      Tape14.showCompact (← Tape14.parseSource table tape)
+    | ["--compact", table, tape, "--export", path] =>
+      Tape14.exportCompact (← Tape14.parseSource table tape) path 1024
+    | ["--compact", table, tape, "--export", path, size] =>
+      Tape14.exportCompact (← Tape14.parseSource table tape) path (← Tape14.readNat size)
+    | "--compact" :: _ => throw (IO.userError "Use --compact TABLE TAPE with --run LIMIT or --export FILE [MAX_MiB].")
     | ["--fixed", count, "--run", limit] =>
       Tape14.runFixed (← Tape14.readNat count) (← Tape14.readNat limit) false
     | ["--wrap", word, "--run", limit] =>

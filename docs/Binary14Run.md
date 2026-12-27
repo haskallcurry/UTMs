@@ -5,6 +5,9 @@ measurements of the physical fourteen-state machine when it halts.
 The [bounded execution proof](../UTMs/Binary14/Result/Run.lean)
 connects these measurements to the unbounded run on the full tape.
 The command avoids constructing or scanning that tape.
+For the smaller [four-position compiler](Binary14Compact.md), use
+`lake exe tape14 --compact ---1LA 1 --run 1`. Its gap and D0 formulas
+are different from the ones below.
 
 * **Final gap** counts consecutive ones starting two cells left of the
   halted head and continuing left.

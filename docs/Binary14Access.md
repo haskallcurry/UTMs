@@ -4,6 +4,7 @@ The [Lean reader](../UTMs/Binary14/Access/Input.lean) computes the exact
 length of the input and the bit at any address without constructing the
 whole word. It uses the [numerical compiler](Binary14Output.md) shared
 by all three fourteen-state tables.
+To generate a full binary file, see the [compact compiler](Binary14Compact.md).
 
 ## Try it
 

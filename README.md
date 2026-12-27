@@ -15,6 +15,15 @@ theorem functional_universality :
 
 The [output compiler](UTMs/Binary14/Result/Universal.lean) works for any finite binary machine and starting configuration. It preserves the binary number under and to the right of the final source head, least significant bit first. For example, Lean [proves](UTMs/Binary14/Result/Example.lean) that a program computing $2n+1$ gives 13 on input 6.
 
+**Try a complete compiled tape.** The [compact compiler](docs/Binary14Compact.md) fits a one-state program in 32 MiB. This example starts on a single 1, moves left and halts with the number 2 under and to the right of the source head.
+
+```sh
+lake exe tape14 --compact ---1LA 1 --export example.bin
+python3 tools/run_compact14.py example.bin
+```
+
+The [independent runner](tools/run_compact14.py) uses only the exported file, which occupies 115 MiB plus one byte. It batches operations of the binary queue. Lean [proves](UTMs/Binary14/Compact/Example.lean) the exact result on all three tables, including the final run of 129,287,847,941 ones. To get the same measurements without writing a file, use `lake exe tape14 --compact ---1LA 1 --run 1`.
+
 **Only one repetition count needs to change.** Lean [defines three fixed binary strings](UTMs/Binary14/Fixed/Words.lean) $u,v,w$ and [proves](UTMs/Binary14/Fixed/Universal.lean) that all three variants compute every partial recursive function on inputs $uv^kw$. A primitive recursive map takes a program index and argument to $k$. Halting on these inputs is recursively enumerable complete as a predicate of $k$. [Six copies halt and seven run forever](docs/Binary14Fixed.md).
 
 **The answer can also be read by counting transitions.** On the fixed words, count how often D reads 0 through the halt. That count alone [determines the answer](UTMs/Binary14/Fixed/Tally.lean). Try `lake exe tape14 --wrap 11 --run 18` to [calculate both measurements](docs/Binary14Run.md) from 18 simulated steps.
@@ -55,13 +64,14 @@ Download and open the [offline tape explorer](tools/explore_binary14.html) to st
 The program cycles through integers $k$. Each integer consumes a bit from a queue. On a 0 it appends $1^k$, and on a 1 it appends $(01)^k$. The difference in output lengths shifts where the next bits land. The compiler uses these shifts to select entries of a lookup table and simulate the two children of each Genera Tag production.
 
 * The [construction and proof guide](docs/Binary14.md) follows the tape sweeps, the cyclic program, the 18-position counter and the stopping mechanism.
+* The [compact construction](docs/Binary14Compact.md) uses binary addresses, a four-position counter and five passes per generation. Lean [proves](UTMs/Binary14/Compact/Padding.lean) the result for every byte of the exported tape, including the final padding.
 * The [output proof guide](docs/Binary14Output.md) explains how the machine returns a number and connects it to Mathlib's partial recursive functions.
 * The [fixed words](docs/Binary14Fixed.md) use a reflected copy of the machine as the source. The tape reader can inspect them with `lake exe tape14 --fixed 6 header:12`.
 * The [one-block construction](docs/Binary14Output.md#one-variable-block-count) replaces the variable padding and initial gap with a preamble read by the source machine.
 * [`Binary14.simulates` and `Binary14.universal`](UTMs/Binary14/Universal.lean) relate the source to the fixed transition table at source step boundaries. Each continuing step takes a finite positive number of target transitions. A source halt permits finite cleanup.
 * The [fixed-program theorem](UTMs/Binary14/Completeness.lean) and [input theorem](UTMs/Binary14/Input.lean) prove RE-completeness both with a fixed program and under the leftmost input convention.
 
-The general construction is expensive. Even for a one-state source, the program alone occupies $2^{91}$ cells in both the [halting compiler](UTMs/Binary14/Size.lean) and the [output compiler](UTMs/Binary14/Result/Size.lean). The 429-step example uses the queue interpreter directly.
+For one source state, the [compact compiler](UTMs/Binary14/Compact/Size.lean) reduces the program from the $2^{91}$ cells of the [halting compiler](UTMs/Binary14/Size.lean) and the [first output compiler](UTMs/Binary14/Result/Size.lean) to $2^{28}$ cells. Data size still depends on the values of the two binary stacks. The 429-step example uses the queue interpreter directly.
 
 You can [inspect any cell of the output compiler's tape](docs/Binary14Access.md) without expanding it. For example, `lake exe tape14 ---1RA 1 delimiter-8:12` prints `101010110111` across the program boundary. Lean [proves](UTMs/Binary14/Access/Input.lean) that the reader gives the same length and every bit of the full input.
 
@@ -123,7 +133,7 @@ lake --wfail build
 
 Inspect the table, theorem statements and axiom dependencies with `lake env lean tools/Check.lean`. Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
-Run `lake exe tape14 --check` to test the tape reader and the fixed input format. Then run `python3 tools/check_runner.py` to compare its bounded runs with a separate simulator. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
+Run `lake exe tape14 --check` to test the tape reader, fixed input format and compact byte writer. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Then run `python3 tools/check_runner.py` to compare its bounded runs with a separate simulator. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
 
 ## Credits
 
