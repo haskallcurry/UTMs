@@ -467,3 +467,30 @@ open UTMs
 #print axioms FourFive.halting_undecidable
 #print axioms FourFive.Example.visits
 #print axioms FourFive.Example.exact_time
+
+#print Binary13.table
+#check Binary13.dimensions
+#check Binary13.halting_instruction
+#check Binary13.Example.visits
+#check Binary13.Example.exact_time
+#check Binary13.Example.encoded
+#check Binary13.Example.cyclic_time
+#check Binary13.realizable
+#check Binary13.simulates
+#check Binary13.universal
+#check Binary13.first_bit
+#check Binary13.word_primrec
+#check Binary13.fixed_program_complete
+#check Binary13.words_complete
+#check Binary13.halting_complete
+#check Binary13.halting_undecidable
+#print axioms Binary13.Example.visits
+#print axioms Binary13.Example.exact_time
+#print axioms Binary13.Example.cyclic_time
+#print axioms Binary13.realizable
+#print axioms Binary13.simulates
+#print axioms Binary13.universal
+#print axioms Binary13.word_primrec
+#print axioms Binary13.fixed_program_complete
+#print axioms Binary13.words_complete
+#print axioms Binary13.halting_undecidable

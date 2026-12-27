@@ -1,5 +1,35 @@
 # Universal Turing machines in Lean
 
+## A thirteen-state, two-symbol universal Turing machine
+
+**Lean proves that this machine simulates every finite binary Turing machine with respect to halting.** It has 25 defined instructions and one halt. Start in L on the first bit of a finite input, with zero elsewhere on a single two-way tape. On compiled inputs the first bit is 1. The machine halts exactly when P reads 0.
+
+[One fixed program](UTMs/Binary13/Complete.lean) suffices for an RE-complete halting set. Only the data varies, with a primitive recursive input translation. The [simulation](UTMs/Binary13/Universal.lean) preserves divergence and takes at least one physical transition per source step.
+
+| State | 0 | 1 |
+|:---:|:---:|:---:|
+| A | 0RB | 1RA |
+| B | 0RI | 1RB |
+| D | 1RJ | 1RD |
+| F | 0RU | 0LD |
+| I | 1RM | 1RA |
+| J | 0RP | 0LL |
+| L | 0LM | 1LL |
+| M | 1LF | 1LL |
+| P | halt | 1LL |
+| U | 0RA | 1RV |
+| V | 0RU | 1RW |
+| W | 0RD | 1RX |
+| X | 1RW | 0RU |
+
+```text
+0RB1RA_0RI1RB_1RJ1RD_0RU0LD_1RM1RA_0RP0LL_0LM1LL_1LF1LL_---1LL_0RA1RV_0RU1RW_0RD1RX_1RW0RU
+```
+
+The saved state comes from changing what an append computes. A three-state scanner counts zeros modulo two and appends `101` or `0101`. The [proof guide](docs/Binary13.md) explains how the difference of one bit gives a programmable scan, space for new records, and a way to halt. The general construction uses very large constants.
+
+**Try it.** The word `1000011110001` visits all 26 entries and halts after [exactly 68 moves](UTMs/Binary13/Example.lean). After building, run `lake env lean --run tools/Table13.lean 1000011110001 68`. Run `python3 tools/check_binary13.py` to reproduce the bounded search and check the queue sweeps independently.
+
 ## A four-state, five-symbol universal Turing machine
 
 **This machine computes every partial recursive function with 19 defined instructions.** Start in A on the blank immediately left of a finite word over 1, 2, 3 and 4. All other cells of the two-way tape are blank (0). The sole halt is C reading 0. The [Lean proof](UTMs/FourFive/Complete.lean) gives one primitive recursive input translator and one primitive recursive decoder for all programs and arguments, including divergent computations.
@@ -185,6 +215,6 @@ Run `lake exe tape14 --check` to test the tape reader, fixed input format, compa
 
 The four-state machine uses the toggle layout and inverted outputs suggested in [a9lim’s System Z notes, sections 4 and 6.5](https://github.com/a9lim/utmost/blob/04c93310501408ea6fff16cebfb2d1b1e67461bf/universality/grill/system-4x5.md). The carry-one turn, shortened register and reduction through the binary queue give the halting construction proved here.
 
-The fourteen-state machine adapts the prefix-XOR reader and queue sweeps in the supplied notes *Four binary Grill Tag walkers* (`grill_walkers.md`). It has a new bit queue rule and compiler.
+Both binary machines use the program sweeps from the supplied notes *Four binary Grill Tag walkers* (`grill_walkers.md`). The thirteen-state machine changes the queue operation to a parity scan. The fourteen-state machine uses a different bit queue rule and compiler.
 
 The two-state machine adapts [ais523’s 2023 answer](https://codegolf.stackexchange.com/a/265539) with a shared blank, a growing left boundary and an explicit right end marker. The adapted material from both sources is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
