@@ -104,8 +104,8 @@ theorem Timed.advance_many {n k : ℕ} {c d : Counter.Cfg α} {s : Config}
   obtain ⟨s', h', hs⟩ := h.span_many (by omega) hr
   exact ⟨s', h', hs.forget.to_reflTransGen⟩
 
-theorem Timed.end_clock {n : ℕ} {s : Config} (h : T.Timed n ⟨17, []⟩ s) :
-    ∃ c ∈ eval step s, clock c.tape = n := by
+theorem Timed.end_gap {n : ℕ} {s : Config} (h : T.Timed n ⟨17, []⟩ s) :
+    ∃ c ∈ eval step s, gap c.tape = (18*n + 17)*2^T.scale + 3 := by
   obtain ⟨_, _, v, t, hu, hv, rfl⟩ := h
   change v.length = 17*T.unitSize at hv
   change T.Packed [] _ at hu
@@ -119,6 +119,11 @@ theorem Timed.end_clock {n : ℕ} {s : Config} (h : T.Timed n ⟨17, []⟩ s) :
   rw [program, hp, append_assoc, append_assoc] at hw ⊢
   obtain ⟨c, hc, hg⟩ := finish_pad hw t (T.cells*n)
   rw [hv, clock_size] at hg
+  exact ⟨c, hc, hg⟩
+
+theorem Timed.end_clock {n : ℕ} {s : Config} (h : T.Timed n ⟨17, []⟩ s) :
+    ∃ c ∈ eval step s, clock c.tape = n := by
+  obtain ⟨c, hc, hg⟩ := h.end_gap
   exact ⟨c, hc, clock_eq c.tape n T.scale hg⟩
 
 theorem Timed.read_clock {n k : ℕ} {c : Counter.Cfg α} {s : Config} (h : T.Timed n c s)
