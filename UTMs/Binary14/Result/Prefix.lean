@@ -109,8 +109,8 @@ theorem embed_run (h : Reaches M.step c d) :
 
 variable (M)
 
-theorem enter_halts (xs : List Bool) :
-    Halts (strip M q).step (start xs) ↔ Halts M.step (padded q xs) := by
+theorem embed_halts (c : Binary.Config Q) :
+    Halts (strip M q).step (embed c) ↔ Halts M.step c := by
   have h : Simulates M.step (strip M q).step (fun c d => d = embed c) := by
     constructor
     · intro a _ b he hab
@@ -118,7 +118,11 @@ theorem enter_halts (xs : List Bool) :
       exact ⟨_, rfl, .single (by rw [embed_step, hab]; rfl)⟩
     · rintro a _ rfl ha
       exact halts_now (by rw [embed_step, ha]; rfl)
-  rw [Halts, reaches_eval (reaches_of_runFor (enter M q xs))]
   exact h.halts_iff rfl
+
+theorem enter_halts (xs : List Bool) :
+    Halts (strip M q).step (start xs) ↔ Halts M.step (padded q xs) := by
+  rw [Halts, reaches_eval (reaches_of_runFor (enter M q xs))]
+  exact embed_halts M q _
 
 end UTMs.Binary14.Result.Repeat
