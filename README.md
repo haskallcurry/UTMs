@@ -24,9 +24,20 @@ python3 tools/run_compact14.py example.bin --moves
 
 The [independent runner](tools/run_compact14.py) uses only the exported file, which occupies 115 MiB plus one byte. It batches operations of the binary queue. Lean proves the exact result on all three tables, including the [final run of 129,287,847,941 ones](UTMs/Binary14/Compact/Example.lean) and [118,602,810,486,822,039,202,253 individual head moves](UTMs/Binary14/Motion/Example.lean). To [calculate these measurements](docs/Binary14Motion.md) without writing a file, use `lake exe tape14 --compact ---1LA 1 --moves 1`.
 
-**All twelve tables also support [polynomial-time simulation](docs/Binary14Poly.md).** For a fixed binary source machine the input size is linear in its tape length. This compiler returns the final scanned bit and preserves divergence. An [external recorder](docs/Binary14Readback.md) can retain the complete source tape while the machine runs. The [Lean time bound](UTMs/Binary14/Poly/Bound.lean) counts individual head moves, including cleanup. The one-state program takes 8 GiB. Try `lake exe tape14 --poly 1RA--- 1@01 --run 1` to calculate the result without allocating that tape.
+**All twelve tables also support [polynomial-time simulation](docs/Binary14Solo.md).** For a fixed binary source the input size is linear in its tape length. The machine returns the final scanned bit and preserves divergence. The [Lean time bound](UTMs/Binary14/Solo/Bound.lean) counts individual head moves, including cleanup. Try `lake exe tape14 --solo ---1LA 1 --packets 101 --moves` to execute the queue without creating a file.
 
-**[Smaller programs](docs/Binary14Reduce.md) work on all twelve tables.** Add `--reduce` to merge equivalent queue instructions. For `---1LA` on `1`, the complete numerical file shrinks to 60,227,585 bytes and the decision file to 922,746,881 bytes. Try `lake exe tape14 --poly ---1LA 1 --reduce --packets 287 --moves` to run the reduced queue without creating a file. Use the original decision program for intermediate tape readout.
+### Choosing an input format
+
+For the one-step example `---1LA` on `1`, the bit under the final source head is 0 and the binary number beginning there is 2. Each row uses the same physical machine. Add `--run 1` to calculate the result or `--export FILE` to create the indicated file.
+
+| Arguments to `tape14` | Result | Bytes | Packet operations |
+|:--|:--|--:|--:|
+| [`--compact ---1LA 1`](docs/Binary14Compact.md) | Number 2 | 120,455,169 | 1,580 |
+| [`--compact ---1LA 1 --reduce`](docs/Binary14Reduce.md) | Number 2 | 60,227,585 | 1,580 |
+| [`--poly ---1LA 1 --reduce`](docs/Binary14Reduce.md) | Bit 0 | 922,746,881 | 287 |
+| [`--solo ---1LA 1`](docs/Binary14Solo.md) | Bit 0 | 84,672,513 | 101 |
+
+The [single-packet format](docs/Binary14Solo.md) uses each record for both storage and timing. It includes [alphabet reduction](docs/Binary14Reduce.md). For a [live view of the entire simulated tape](docs/Binary14Readback.md), use `--poly` without `--reduce`.
 
 **Only one repetition count needs to change.** Lean [defines three fixed binary strings](UTMs/Binary14/Fixed/Words.lean) $u,v,w$ and [proves](UTMs/Binary14/Fixed/Universal.lean) that all three variants compute every partial recursive function on inputs $uv^kw$. A primitive recursive map takes a program index and argument to $k$. Halting on these inputs is recursively enumerable complete as a predicate of $k$. [Six copies halt and seven run forever](docs/Binary14Fixed.md).
 
@@ -67,11 +78,11 @@ Download and open the [offline tape explorer](tools/explore_binary14.html) to st
 
 ### How it works
 
-The program cycles through integers $k$. Each integer consumes a bit from a queue. On a 0 it appends $1^k$, and on a 1 it appends $(01)^k$. The difference in output lengths shifts where the next bits land. The compiler uses these shifts to select entries of a lookup table. The numerical construction simulates the two children of each Genera Tag production. The polynomial-time construction uses parity scans to select and update the nearest bit of a stack.
+The program cycles through integers $k$. Each integer consumes a bit from a queue. On a 0 it appends $1^k$, and on a 1 it appends $(01)^k$. The difference in output lengths shifts where the next bits land. The compiler uses these shifts to select entries of a lookup table. The numerical construction simulates the two children of each Genera Tag production. The polynomial-time constructions count marks modulo two or four to select and update the nearest bit of a stack.
 
 * The [construction and proof guide](docs/Binary14.md) follows the tape sweeps, the cyclic program, the 18-position counter and the stopping mechanism.
 * The [compact construction](docs/Binary14Compact.md) uses binary addresses, a four-position counter and five passes per generation. Lean [proves](UTMs/Binary14/Compact/Padding.lean) the result for every byte of the exported tape, including the final padding.
-* The [polynomial-time compiler](docs/Binary14Poly.md) uses the same four-position counter. It [simulates the entire source configuration](UTMs/Binary14/Poly/Run.lean) in a row of records. A [self-simulation](UTMs/Binary14/Poly/Example.lean) runs the 640-step example in 459,498,145 packet operations.
+* The [polynomial-time compiler](docs/Binary14Poly.md) uses the same four-position counter. It [simulates the entire source configuration](UTMs/Binary14/Poly/Run.lean) in a row of records. The [four-pass scans](UTMs/Binary14/Solo/Execute.lean) cut the packet count of the 640-step self-simulation from [459,498,145](UTMs/Binary14/Poly/Example.lean) to [13,539,169](UTMs/Binary14/Solo/Example.lean).
 * The [output proof guide](docs/Binary14Output.md) explains how the machine returns a number and connects it to Mathlib's partial recursive functions.
 * The [fixed words](docs/Binary14Fixed.md) use a reflected copy of the machine as the source. The tape reader can inspect them with `lake exe tape14 --fixed 6 header:12`.
 * The [one-block construction](docs/Binary14Output.md#one-variable-block-count) replaces the variable padding and initial gap with a preamble read by the source machine.
@@ -140,7 +151,7 @@ lake --wfail build
 
 Inspect the table, theorem statements and axiom dependencies with `lake env lean tools/Check.lean`. Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
-Run `lake exe tape14 --check` to test the tape reader, fixed input format, compact byte writer and decision compiler. Run `python3 tools/check_reduce14.py` to rebuild the reduced programs and check their binary files. Run `python3 tools/check_poly14.py` to compare polynomial-time simulations with an independent packet interpreter. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Run `python3 tools/check_runner.py` to compare bounded runs with a separate simulator and `python3 tools/check_motion14.py` to verify head movement counts. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
+Run `lake exe tape14 --check` to test the tape reader, fixed input format, compact byte writer and decision compiler. Run `python3 tools/check_solo14.py` to check the four-pass scans and three complete files. Run `python3 tools/check_reduce14.py` to rebuild the reduced programs and check their binary files. Run `python3 tools/check_poly14.py` to compare polynomial-time simulations with an independent packet interpreter. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Run `python3 tools/check_runner.py` to compare bounded runs with a separate simulator and `python3 tools/check_motion14.py` to verify head movement counts. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
 
 ## Credits
 

@@ -14,7 +14,10 @@ stacks survive in the [representation](../UTMs/Binary14/Poly/Run.lean).
 At halt the cleanup saves only the scanned bit. A [reader watching the run](Binary14Readback.md)
 can retain the entire last configuration, including both stacks.
 
-For decision-only runs the [reduced compiler](Binary14Reduce.md) can merge equivalent packet labels and export a complete binary file.
+For decision-only runs the [reduced compiler](Binary14Reduce.md)
+can merge equivalent packet labels and export a complete binary file.
+The [four-pass compiler](Binary14Solo.md) uses one packet per record
+and includes the clock in those records.
 
 ## Try it
 

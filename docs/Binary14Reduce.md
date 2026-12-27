@@ -6,6 +6,9 @@ are unchanged. One reduced program works for **every starting tape and
 state** of the chosen source. The program can depend on the source
 instructions, even for sources with the same number of states.
 
+The [four-pass compiler](Binary14Solo.md) uses this reduction by
+default. Its clock fits in the tape records themselves.
+
 ## Try it
 
 Here is a numerical example that takes **57.4375 MiB plus one byte**.
