@@ -18,8 +18,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def read_table(path):
+    text = path.read_text()
+    if path.name == 'README.md':
+        text = text.split('## A fourteen-state, two-symbol universal Turing machine\n', 1)[1]
+        text = text.split('\n## ', 1)[0]
     rows = re.findall(r'^\| ([A-Z]) \| (halt|[01][LR][A-Z]) \| ([01][LR][A-Z]) \|$',
-                      path.read_text(), re.M)
+                      text, re.M)
     assert len(rows) == 14, path
     return {q: (z, o) for q, z, o in rows}
 
