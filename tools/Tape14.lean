@@ -3,6 +3,7 @@ import UTMs.Binary14.Fixed.Run
 import UTMs.Binary14.Result.Run
 import UTMs.Binary14.Motion.Run
 import UTMs.Binary14.Readback.Last
+import UTMs.Binary14.Reduce.Execute
 
 /-! Inspect a tape window, run a source, or export a compact binary input. -/
 
@@ -222,25 +223,30 @@ def runSource (s : Source) (limit : Nat) : IO Unit := do
 def compactSize (s : Source) : Nat :=
   Compact.size s.n (Compact.letters s.config) s.config.tape.read
 
-def showCompact (s : Source) : IO Unit := do
-  let T := Compact.target s.machine
-  let cells := compactSize s
-  IO.println s!"{Compact.letters s.config} initial letters, {T.size} packet labels"
-  IO.println s!"{2^(T.depth+1)} program cells, {cells} cells including the trailing blank"
+def showSize (program cells : Nat) : IO Unit := do
+  IO.println s!"{program} program cells, {cells} cells including the trailing blank"
   let pad := Compact.Buffer.padding cells
   let unit := if pad == 1 then "bit" else "bits"
   IO.println s!"{(cells+7)/8} bytes, {pad} padding {unit}"
 
-def exportCompact (s : Source) (path : String) (limitMiB : Nat) : IO Unit := do
-  showCompact s
-  let n := (compactSize s+7)/8
+def showCompact (s : Source) : IO Unit := do
+  let T := Compact.target s.machine
+  IO.println s!"{Compact.letters s.config} initial letters, {T.size} packet labels"
+  showSize (2^(T.depth+1)) (compactSize s)
+
+def writeTape (cells : Nat) (make : Unit → Compact.Image) (path : String) (limitMiB : Nat) :
+    IO Unit := do
+  let n := (cells+7)/8
   if n > limitMiB*2^20 then
     throw (IO.userError s!"Output exceeds {limitMiB} MiB. Supply a larger MiB limit after the path.")
   IO.FS.withFile path .writeNew fun file => do
-    let x := Compact.image s.machine s.config
-    x.emit file.write
+    (make ()).emit file.write
     file.flush
   IO.println s!"Wrote {n} bytes to {path} in tape order, low bit first."
+
+def exportCompact (s : Source) (path : String) (limitMiB : Nat) : IO Unit := do
+  showCompact s
+  writeTape (compactSize s) (fun _ => Compact.image s.machine s.config) path limitMiB
 
 def runCompact (s : Source) (limit : Nat) (moves : Bool) : IO Unit := do
   match Compact.run s.machine s.config limit with
@@ -325,23 +331,90 @@ def checkFixed : IO Unit := do
       throw (IO.userError s!"Copy count mismatch at {k}.")
   IO.println "4096 copy counts, six- and seven-copy windows and output readout verified"
 
+/-- Delay materializing the program until the output size is known. -/
+structure Reduced where
+  before : Nat
+  after : Nat
+  scale : Nat
+  cells : Nat
+  make : Unit → Compact.Image
+
+def numerical (s : Source) : Reduced :=
+  let T := Compact.target s.machine
+  let p := Reduce.Numeric.plan s.machine
+  let a := (p.rules T).scale
+  let n := Compact.letters s.config
+  let g := Compact.bias (2^a) n
+  let count := p.cells T g (4*n) (Compact.phase s.config.tape.read)
+  ⟨T.size,p.last+1,a,count,fun _ => Reduce.Numeric.file s.machine p s.config⟩
+
+def decision (s : Source) : Reduced :=
+  let T := Reduce.Decision.table s.machine
+  let p := Reduce.Decision.plan s.machine
+  let n := Poly.size s.config
+  let count := p.cells T 0 (4*(n+Poly.capacity n+1)) 0
+  ⟨T.size,p.last+1,(p.rules T).scale,count,
+    fun _ => p.image T (Poly.initial s.machine s.config) 0⟩
+
+def showReduced (a : Reduced) : IO Unit := do
+  IO.println s!"{a.before} original packet labels, {a.after} retained classes"
+  showSize (512*2^a.scale) a.cells
+
+def runReduced (s : Source) (a : Reduced) (poly : Bool) (limit : Nat) : IO Unit := do
+  let v := if poly then Reduce.Decision.predict s.machine s.config a.scale limit
+    else Reduce.Numeric.predict s.machine s.config a.scale limit
+  match v with
+  | .running => IO.println s!"Still running after {simulated limit}."
+  | .halts t g e y =>
+    halt t g e
+    let label := if poly then "Final scanned bit" else "Answer"
+    IO.println s!"{label}  {y}"
+
+def packetLimit (limit : Nat) : IO Unit := do
+  IO.println s!"Packet limit reached after {limit} operations. At least one more is defined."
+
+def showPackets (r : Reduce.Report) (poly : Bool) : IO Unit := do
+  IO.println s!"Halt after {r.packets} packet operations and cleanup"
+  IO.println s!"Target D0 events  {r.events}"
+  IO.println s!"Target final gap  {r.gap}"
+  let label := if poly then "Final scanned bit" else "Answer"
+  IO.println s!"{label}  {r.output}"
+  if let some n := r.moves then IO.println s!"Target head moves  {n}"
+
+def measureReduced (s : Source) (poly : Bool) (limit : Nat) (moves : Bool) : IO Unit := do
+  let v := if poly then Reduce.Decision.packets s.machine s.config limit moves
+    else Reduce.Numeric.packets s.machine s.config limit moves
+  match v with
+  | none => packetLimit limit
+  | some report => showPackets report poly
+
+def reduced (s : Source) (poly : Bool) (args : List String) : IO Unit := do
+  match args with
+  | ["--packets", limit] => measureReduced s poly (← readNat limit) false
+  | ["--packets", limit, "--moves"] => measureReduced s poly (← readNat limit) true
+  | _ =>
+    let a := if poly then decision s else numerical s
+    match args with
+    | [] => showReduced a
+    | ["--export", path] => showReduced a; writeTape a.cells a.make path 1024
+    | ["--export", path, size] => showReduced a; writeTape a.cells a.make path (← readNat size)
+    | ["--run", limit] => runReduced s a poly (← readNat limit)
+    | _ => throw (IO.userError
+      "Use --reduce with --run LIMIT, --packets LIMIT [--moves] or --export FILE [MAX_MiB].")
+
 def showPoly (s : Source) : IO Unit := do
   let m := Poly.size s.config
   IO.println s!"{m} stack records, {Poly.capacity m} clock cells"
   IO.println s!"{Poly.labels s.n} packet labels, {256*2^Poly.exponent s.n} commands per period"
   IO.println s!"{Poly.length s.n m} cells including the trailing blank"
 
-def showReport (r : Poly.Report) : IO Unit := do
-  IO.println s!"Halt after {r.packets} packet operations and cleanup"
-  IO.println s!"Target D0 events  {r.events}"
-  IO.println s!"Target final gap  {r.gap}"
-  IO.println s!"Final scanned bit  {r.bit.toNat}"
-  if let some n := r.moves then IO.println s!"Target head moves  {n}"
+def showReport (r : Poly.Report) : IO Unit :=
+  showPackets ⟨r.packets,r.gap,r.events,r.bit.toNat,r.moves⟩ true
 
 def runPackets (s : Source) (limit : Nat) (moves : Bool) : IO Unit := do
   match Poly.packets s.machine s.config limit moves with
   | some r => showReport r
-  | none => IO.println s!"Packet limit reached after {limit} operations. At least one more is defined."
+  | none => packetLimit limit
 
 def runPoly (s : Source) (limit : Nat) : IO Unit := do
   match Poly.run s.machine s.config limit with
@@ -400,6 +473,28 @@ def checkPoly : IO Unit := do
       throw (IO.userError s!"Sweep checkpoint mismatch at step {i}.")
   IO.println "Checkpoints, source and packet clocks, final bit and individual head moves verified"
 
+def checkReduced : IO Unit := do
+  let s ← parseSource "---1LA" "1"
+  let u := numerical s
+  let v := decision s
+  unless u.before == 467 && u.after == 216 && (u.cells+7)/8 == 60227585 &&
+      v.before == 35042 && v.after == 1545 && (v.cells+7)/8 == 922746881 do
+    throw (IO.userError "Unexpected reduction of the packet alphabet.")
+  let .halts 1 g e 2 := Reduce.Numeric.run s.machine s.config 1 |
+    throw (IO.userError "Expected the numerical compiler to return two.")
+  let .halts 1 h f 0 := Reduce.Decision.run s.machine s.config 1 |
+    throw (IO.userError "Expected a zero under the final head.")
+  unless g == 64643923973 && e == 106062675969 && h == 188278112259 && f == 308654637057 do
+    throw (IO.userError "Incorrect measurements for the reduced files.")
+  let some x := Reduce.Numeric.packets s.machine s.config 1580 true |
+    throw (IO.userError "Incomplete numerical run.")
+  let some y := Reduce.Decision.packets s.machine s.config 287 true |
+    throw (IO.userError "Incomplete decision run.")
+  unless x == ⟨1580,g,e,2,some 29650704971839334419805⟩ &&
+      y == ⟨287,h,f,0,some 251489336295753533628875⟩ do
+    throw (IO.userError "Unexpected reduced packet computation.")
+  IO.println "Both reduced alphabets, file sizes, output conventions and halt times verified"
+
 def check : IO Unit := do
   checkMasks
   let seek := (← parseSource "---1RA" "1").input
@@ -425,11 +520,14 @@ def check : IO Unit := do
   checkRuns
   checkCompact
   checkPoly
+  checkReduced
 
 def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --compact TABLE TAPE [--export FILE [MAX_MiB]]\n\
   lake exe tape14 --poly TABLE TAPE [--run LIMIT | --packets LIMIT [--moves]]\n\
   lake exe tape14 --poly TABLE TAPE [--at STEP | --observe STEP | --record LIMIT]\n\
+  lake exe tape14 --compact TABLE TAPE --reduce [--run LIMIT | --packets LIMIT [--moves] | --export FILE [MAX_MiB]]\n\
+  lake exe tape14 --poly TABLE TAPE --reduce [--run LIMIT | --packets LIMIT [--moves] | --export FILE [MAX_MiB]]\n\
   lake exe tape14 --fixed COPIES [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --wrap WORD [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --from-events COUNT\n\
@@ -446,6 +544,7 @@ def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
   --compact measures the smaller tape. Use --run LIMIT to simulate the source.\n\
   Use --moves LIMIT in place of --run LIMIT to also count individual head moves on halt.\n\
   --export writes a new file, up to 1024 MiB by default. --read-compact GAP decodes the answer.\n\
+  --reduce removes unreachable labels and merges equivalent packet instructions.\n\
   --poly uses the polynomial-time compiler and returns the final scanned bit.\n\
   --at predicts a source checkpoint. --observe reads it by executing the packet queue.\n\
   --record retains the full source configuration at halt, with a limit in source steps.\n\
@@ -459,6 +558,10 @@ def main (args : List String) : IO UInt32 := do
     match args with
     | ["--check"] => Tape14.check
     | ["--help"] => IO.println Tape14.usage
+    | "--poly" :: table :: tape :: "--reduce" :: rest =>
+      Tape14.reduced (← Tape14.parseSource table tape) true rest
+    | "--compact" :: table :: tape :: "--reduce" :: rest =>
+      Tape14.reduced (← Tape14.parseSource table tape) false rest
     | ["--poly", table, tape] =>
       Tape14.showPoly (← Tape14.parseSource table tape)
     | ["--poly", table, tape, "--at", t] =>

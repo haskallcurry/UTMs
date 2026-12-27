@@ -1,7 +1,8 @@
 """Run a packed compact tape at the cyclic bit queue level.
 
 Needs Python 3.9 or later and enabled assertions. The only input to
-the interpreter is the binary file. It uses no source machine, counter
+the interpreter is the binary file. A gap of two ones selects the
+decision decoder. It uses no source machine, counter
 rules, lookup table or predicted number of steps. It decodes the program
 and applies the binary queue rule, batching full periods of runs. See
 docs/Binary14Compact.md for the batching conditions checked at runtime.
@@ -249,6 +250,12 @@ def read_answer(gap):
     return clock % (1 << max(0, clock.bit_length()-6))
 
 
+def read_bit(gap):
+    """The decision program ends with an even number of periods on a one."""
+    n = gap-3
+    return int(n // (n & -n) // 156 % 2 == 0)
+
+
 def main():
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
@@ -263,6 +270,7 @@ def main():
         p = Period(commands(f))
         gap, data = load_data(f)
     print(f'{p.events} commands per period, {8*len(data)} data cells')
+    decision = gap == 2
     result = p.run(gap, data, args.limit, args.moves)
     if result is None:
         print(f'Still running after {args.limit} complete periods.')
@@ -271,7 +279,10 @@ def main():
     print(f'Halt after {periods} full periods and the remaining deletions')
     print(f'Target D0 events  {events}')
     print(f'Target final gap  {gap}')
-    print(f'Answer  {read_answer(gap)}')
+    if decision:
+        print(f'Final scanned bit  {read_bit(gap)}')
+    else:
+        print(f'Answer  {read_answer(gap)}')
     if args.moves:
         print(f'Target head moves  {result[3]}')
 

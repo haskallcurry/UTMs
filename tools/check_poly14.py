@@ -153,17 +153,11 @@ def repeated(group, n):
     return Writes(n*a, n*b, n*group.pairs+n*(n-1)//2*a*b)
 
 
-class Timing:
+class ProgramTiming:
     """Precompute the seven lookup regions without expanding the whole file."""
-    def __init__(self, table):
-        entries = list(labels(1))
-        self.index = {x: i for i, x in enumerate(entries)}
-        assert len(self.index) == len(entries) == 35042
-        delta, out = [], []
-        for x in entries:
-            delta.append(instruction(table, x, 0)[0])
-            out.append([tuple(self.index[y] for y in lookup(table, x, q)[1]) for q in range(4)])
-        self.p = p = Program(delta, out)
+    def __init__(self, p, index):
+        self.p, self.index = p, index
+        delta, out = p.delta, p.out
         # Each column visits every positive address once, then repeats
         # address zero. Compute its contribution from the actual child bits.
         self.areas = []
@@ -205,6 +199,18 @@ class Timing:
             assert w.ones == 100*p.H
             self.scores[x] = w
         return self.scores[x]
+
+
+class Timing(ProgramTiming):
+    def __init__(self, table):
+        entries = list(labels(1))
+        self.index = {x: i for i, x in enumerate(entries)}
+        assert len(self.index) == len(entries) == 35042
+        delta, out = [], []
+        for x in entries:
+            delta.append(instruction(table, x, 0)[0])
+            out.append([tuple(self.index[y] for y in lookup(table, x, q)[1]) for q in range(4)])
+        super().__init__(Program(delta, out), self.index)
 
 
 def evaluate(table, word, limit, timer):

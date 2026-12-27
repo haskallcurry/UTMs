@@ -14,6 +14,8 @@ stacks survive in the [representation](../UTMs/Binary14/Poly/Run.lean).
 At halt the cleanup saves only the scanned bit. A [reader watching the run](Binary14Readback.md)
 can retain the entire last configuration, including both stacks.
 
+For decision-only runs the [reduced compiler](Binary14Reduce.md) can merge equivalent packet labels and export a complete binary file.
+
 ## Try it
 
 In this example A writes 1 on a 0, moves right and halts upon scanning

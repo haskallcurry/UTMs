@@ -7,6 +7,8 @@ markers and final blank. The [Lean proof](../UTMs/Binary14/Compact/Padding.lean)
 covers every finite binary source machine and every starting configuration,
 including programs that run forever.
 
+For this example the [reduced compiler](Binary14Reduce.md) cuts the program and queue sizes in half.
+
 ## Try it
 
 From the repository root, build `tape14` and choose a new output file.
