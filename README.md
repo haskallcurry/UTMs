@@ -53,11 +53,13 @@ Read an entry as write, move, next state. For instance, `0RJ` writes 0, moves ri
 
 The [search](docs/Binary14.md#6-reproducing-the-search) also found two interchangeable choices for F reading 1. Replace `0LC` by `0LL` or `0LM`. Lean [proves](UTMs/Binary14/Variants.lean) that all three machines have identical tapes and head positions after every step from L and halt at the same time. They [compute the same functions](UTMs/Binary14/Result/Partrec.lean) with the same input and output conventions.
 
+**Twelve tables share the same compiler.** A second [search in Lean](UTMs/Binary14/Routes/Search.lean) varies three instructions and checks 6,272 combinations. Exactly [twelve tables](docs/Binary14Routes.md), including the three above, pass the local return tests. A separate [proof for arbitrary tapes](UTMs/Binary14/Routes/Universal.lean) establishes that they agree on halting, the decoded answer and the final D0 count. Two leave the run of ones immediately beside the halted head.
+
 **Try it.** Start on the first bit of `1010111010101011011010` in state L. The machine makes 429 transitions and stops in C on a zero. Lean [checks the exact count](UTMs/Binary14/Example.lean). This small program exercises both ways to append to the queue.
 
-An even shorter input, `111010110110011`, visits **every entry of the table**. All three variants execute 640 transitions before the halt. Lean [checks a visit time for every state and bit](UTMs/Binary14/Coverage.lean).
+An even shorter input, `111010110110011`, visits **every entry of the table**. The three interchangeable variants execute 640 transitions before the halt. Across all twelve tables, Lean [checks a visit time for every state and bit](UTMs/Binary14/Routes/Example.lean) and four different halt times of 640, 644, 646 and 668 moves.
 
-Download and open the [offline tape explorer](tools/explore_binary14.html) to step through either example. **Compare variants** takes you to the step just after F reads 1. Change the F instruction to see the three possible states, then step once to see them converge. You can also load your own finite input.
+Download and open the [offline tape explorer](tools/explore_binary14.html) to step through either example. With C on 1 set to `1LL`, select **Compare variants** and change the F instruction to see the three possible states, then step once to see them converge. **First F01** lets you compare the other return paths. You can also load your own finite input.
 
 ### How it works
 

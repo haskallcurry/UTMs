@@ -49,6 +49,8 @@ input[type=text] {min-width:0; flex:1; font-size:1rem; letter-spacing:.06em}
 .cell {font:600 19px/42px var(--mono); width:34px; min-width:30px; text-align:center;
   border-radius:5px; background:#28434a; position:relative; color:#b9cdd0}
 .one {color:#fff; background:#3c585f}
+.cell.result {background:#0d7165; box-shadow:inset 0 -3px #79e1c9}
+.cell.marker {box-shadow:inset 0 0 0 2px var(--gold)}
 .cell small {font:12px var(--mono); position:absolute; top:48px; left:50%; transform:translateX(-50%)}
 .cell.head {background:var(--gold); color:#192c31}
 .cell.head::before {content:""; position:absolute; top:-14px; left:calc(50% - 7px);
@@ -105,11 +107,18 @@ footer {margin:14px 0 0}
           <option value="">Custom tape</option>
         </select>
       </label>
-      <label>F reads 1
-        <select id="variant" class="mono">
-          <option>0LC</option><option>0LL</option><option>0LM</option>
-        </select>
-      </label>
+      <div class="left">
+        <label>C reads 1
+          <select id="route" class="mono">
+            <option>1LL</option><option>1RL</option><option>1LM</option><option>1RM</option><option>1LF</option>
+          </select>
+        </label>
+        <label>F reads 1
+          <select id="variant" class="mono">
+            <option>0LC</option><option>0LL</option><option>0LM</option>
+          </select>
+        </label>
+      </div>
     </div>
     <form id="form">
       <label for="word" id="inputLabel">Input</label>
@@ -154,11 +163,13 @@ footer {margin:14px 0 0}
     <div class="controls" id="jumps">
       <button id="event">Next D0</button>
       <button id="split">Compare variants</button>
+      <button id="return">First F01</button>
     </div>
   </div>
   <div class="pad note">
     <p id="focus"></p>
     <p id="guide"></p>
+    <p id="routeNote"></p>
     <p>Each instruction gives the bit to write, the direction to move and the next state.
       The gold cell is under the head. Cell 0 holds the first input bit at the start.</p>
   </div>
@@ -176,7 +187,7 @@ footer {margin:14px 0 0}
 </aside>
 </main>
 <footer class="small">Use ← and → to step. The viewer simulates up to 50,000 transitions locally.
-  All three variants have the same head position and tape at each step from L.</footer>
+  All twelve tables agree on halting, the decoded result and the final D0 count from L.</footer>
 <script>
 "use strict";
 const rules = {
@@ -213,12 +224,20 @@ function write(tape, p, bit) {
   if (bit === "1") tape.add(p);
   else tape.delete(p);
 }
-function simulate(word, variant) {
+function instruction(key, variant, route) {
+  if (key === "F1") return variant;
+  if (key === "C1") return route;
+  if (key === "F0" && route === "1LF") return "1RC";
+  return rules[key[0]][key[1]];
+}
+function simulate(word, variant, route="1LL") {
   let state = "L", p = 0, events = 0;
+  let pair = null;
   const temp = initial(word), trace = [], first = new Map(), marks = [];
   for (let i=0; ; ++i) {
     const bit = temp.has(p) ? "1" : "0", key = state + bit;
-    const op = key === "F1" ? variant : rules[state][bit];
+    const op = instruction(key,variant,route);
+    if (key === "F0" && pair === null && temp.has(p+1)) pair = i;
     if (!first.has(key)) first.set(key,i);
     trace.push({key, bit, op, p, events});
     if (op === "halt" || i === limit) break;
@@ -227,10 +246,10 @@ function simulate(word, variant) {
     p += op[1] === "L" ? -1 : 1;
     state = op[2];
   }
-  return {trace, first, marks};
+  return {trace, first, marks, pair};
 }
 
-let trace, first, marks, tape, input, cursor, last, timer;
+let trace, first, marks, pair, tape, input, cursor, last, timer;
 function load(word, time=0) {
   stop();
   if (!/^1[01]*$/.test(word)) {
@@ -241,8 +260,12 @@ function load(word, time=0) {
   input = word;
   $("word").value = word;
   $("example").value = [...$("example").options].some(o => o.value === word) ? word : "";
+  const route = $("route").value;
+  const canUseC = route === "1LL" || route === "1RL";
+  if (!canUseC && $("variant").value === "0LC") $("variant").value = "0LL";
+  $("variant").options[0].disabled = !canUseC;
   const variant = $("variant").value;
-  ({trace,first,marks} = simulate(word,variant));
+  ({trace,first,marks,pair} = simulate(word,variant,route));
   tape = initial(word);
   last = trace.length - 1;
   cursor = 0;
@@ -253,8 +276,15 @@ function load(word, time=0) {
     "The cyclic program uses runs 1, 1, 0, 0, 0, 0. After its first four deletions the queue reads 01, 11, 1 and then empty.",
     "Custom word. The machine starts in L at the leftmost 1, with zeros elsewhere. Reaching the viewer limit leaves halting undecided."
   ][$("example").selectedIndex];
+  $("routeNote").textContent = {
+    "1LL": "All three F1 choices here keep the same tape and head position at every step. Try switching just after F reads 1.",
+    "1RL": "C turns right. Each F01 return costs two extra moves. With F1 set to 0LC, each F1 return also costs two extra moves.",
+    "1LM": "C returns through M. Each F01 return costs two extra moves. F1 can return to L or M.",
+    "1RM": "C inspects the bit after 01. The return costs four extra moves on 010 and two on 011. F1 can return to L or M.",
+    "1LF": "This choice changes F0 to 1RC. On a halt, the final run of ones extends to the head. Subtract one from its length for the usual reading."
+  }[route];
   for (const [k,b] of buttons) {
-    b.textContent = k === "F1" ? variant : rules[k[0]][k[1]];
+    b.textContent = instruction(k,variant,route);
     b.disabled = !first.has(k);
     b.title = first.has(k) ? k + " at step " + first.get(k) : k + " is absent";
     b.setAttribute("aria-label",b.title + ", " + b.textContent);
@@ -275,14 +305,24 @@ function seek(time, playing=false) {
   if (cursor === last) stop();
   render();
 }
+function runLength(p) {
+  let gap = 0;
+  while (tape.has(p-2-gap)) gap++;
+  return gap;
+}
 function renderTape() {
   const center = trace[cursor].p, strip = $("tape");
   const radius = Math.max(1, Math.floor((strip.clientWidth-34)/74));
+  const halt = trace[cursor].op === "halt", gap = halt ? runLength(center) : 0;
+  const shift = Math.min(radius-1,Math.max(0,gap+2-radius));
+  const start = center-radius-shift, end = start+2*radius;
   const digits = [];
   strip.replaceChildren();
-  for (let i=center-radius; i<=center+radius; ++i) {
+  for (let i=start; i<=end; ++i) {
     const cell = document.createElement("div"), n = document.createElement("small");
     cell.className = "cell" + (tape.has(i) ? " one" : "") + (i === center ? " head" : "");
+    if (i < center-1 && i >= center-1-gap) cell.classList.add("result");
+    if (halt && i === center-1 && tape.has(i)) cell.classList.add("marker");
     cell.textContent = tape.has(i) ? "1" : "0";
     digits.push(cell.textContent);
     n.textContent = i;
@@ -290,7 +330,7 @@ function renderTape() {
     cell.appendChild(n);
     strip.appendChild(cell);
   }
-  strip.setAttribute("aria-label","Cells " + (center-radius) + " to " + (center+radius) + ", " + digits.join(" "));
+  strip.setAttribute("aria-label","Cells " + start + " to " + end + ", " + digits.join(" "));
 }
 function render() {
   const {key,p,bit,op,events} = trace[cursor], halt = op === "halt";
@@ -306,6 +346,7 @@ function render() {
   $("step").disabled = $("end").disabled = cursor === last;
   $("event").disabled = events === marks.length;
   $("split").disabled = !first.has("F1") || first.get("F1") >= last;
+  $("return").disabled = pair === null;
   $("run").textContent = timer ? "Pause" : cursor === last ? "Replay" : "Run";
   let visited = 0;
   for (const [k,b] of buttons) {
@@ -315,11 +356,18 @@ function render() {
   }
   $("coverage").textContent = visited + " / 28 visited";
   const prev = trace[cursor-1];
-  $("focus").textContent =
-    prev?.key === "F1" ? "Change the F instruction above. The three variants are now in C, L and M respectively. All see 1 and take the same 1LL step." :
-    prev?.key === "D0" ? "D just wrote 1 and moved right into F. Each command of an encoded queue program gives one such event." :
-    halt ? "C reads zero. The machine stops without writing or moving." :
-    "Compare variants jumps to the first step after F reads 1. Next D0 stops just after D reads 0.";
+  if (halt) {
+    const gap = runLength(p);
+    $("focus").textContent = "C reads zero. " + (tape.has(p-1)
+      ? "The run touching the head has length " + (gap+1) + ". The usual reading is " + gap + "."
+      : "The run starting two cells left of the head has length " + gap + ".");
+  } else {
+    $("focus").textContent =
+      cursor === pair ? "F sees 0 followed by 1. Step twice to see how C sends the head back toward L." :
+      prev?.key === "F1" ? "F just wrote 0 and moved left onto a 1. The F1 choice determines which state sees it." :
+      prev?.key === "D0" ? "D just wrote 1 and moved right into F. Each command of an encoded queue program gives one such event." :
+      "Compare variants jumps to the step after F first reads 1. First F01 finds F reading 0 with a 1 immediately to its right.";
+  }
   renderTape();
 }
 function stop() {
@@ -343,7 +391,16 @@ $("back").onclick = () => seek(cursor-1);
 $("slider").oninput = e => seek(+e.target.value);
 $("event").onclick = () => seek(marks[trace[cursor].events]);
 $("split").onclick = () => seek(first.get("F1")+1);
-$("variant").onchange = () => load(input,cursor);
+$("return").onclick = () => seek(pair);
+function changeTable() {
+  // Keep the selected milestone when its absolute time changes.
+  const atPair = cursor === pair, atEnd = cursor === last, event = marks.indexOf(cursor);
+  load(input,cursor);
+  if (atEnd) seek(last);
+  else if (atPair && pair !== null) seek(pair);
+  else if (event !== -1 && event < marks.length) seek(marks[event]);
+}
+$("variant").onchange = $("route").onchange = changeTable;
 $("example").onchange = e => {
   if (e.target.value) load(e.target.value);
   else { stop(); $("word").select(); }
