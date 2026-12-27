@@ -28,6 +28,9 @@ open UTMs
 #check Binary14.Compact.file_universal
 #check Binary14.Compact.file_measures
 #check Binary14.Compact.run_correct
+#check Binary14.Motion.exact_steps
+#check Binary14.Motion.run_correct
+#check Binary14.Motion.Example.steps
 #check Binary14.Compact.Example.sizes
 #check Binary14.Compact.Example.two
 #check Binary14.Result.universal
@@ -96,6 +99,9 @@ open UTMs
 #print axioms Binary14.Compact.file_universal
 #print axioms Binary14.Compact.file_measures
 #print axioms Binary14.Compact.run_correct
+#print axioms Binary14.Motion.exact_steps
+#print axioms Binary14.Motion.run_correct
+#print axioms Binary14.Motion.Example.steps
 #print axioms Binary14.Compact.Example.sizes
 #print axioms Binary14.Compact.Example.two
 #print axioms Binary14.Result.universal
