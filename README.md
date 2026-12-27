@@ -1,5 +1,24 @@
 # Universal Turing machines in Lean
 
+## A four-state, five-symbol universal Turing machine
+
+**This machine computes every partial recursive function with 19 defined instructions.** Start in A on the blank immediately left of a finite word over 1, 2, 3 and 4. All other cells of the two-way tape are blank (0). The sole halt is C reading 0. The [Lean proof](UTMs/FourFive/Complete.lean) gives one primitive recursive input translator and one primitive recursive decoder for all programs and arguments, including divergent computations.
+
+| State | 0 | 1 | 2 | 3 | 4 |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| A | 0RC | 3LA | 4LA | 1LA | 2LA |
+| B | 2LA | 3RB | 4RB | 1RB | 2RC |
+| C | halt | 3RD | 4RD | 2RC | 1RB |
+| D | 1LA | 3RD | 4RD | 3RA | 3LA |
+
+```text
+0RC3LA4LA1LA2LA_2LA3RB4RB1RB2RC_---3RD4RD2RC1RB_1LA3RD4RD3RA3LA
+```
+
+The construction changes three entries of [a9lim’s System Z candidate](https://github.com/a9lim/utmost/blob/04c93310501408ea6fff16cebfb2d1b1e67461bf/universality/grill/system-4x5.md). Exchanging the two append symbols recovers the binary queue rule used by our fourteen-state machine. Starting the register sweep with carry one sends a failed dequeue to the halt. [How the proof works](docs/FourFive.md) explains why that halt cannot occur early on a compiled input.
+
+**Try it.** The nine-symbol word `434132222` visits all 20 entries and halts after [exactly 426 moves](UTMs/FourFive/Example.lean). After building, run `lake env lean --run tools/Table45.lean 434132222 426` or `python3 tools/check_fourfive.py`. The latter compares the Lean table with both copies in the documentation and checks the physical sweeps against a separate queue interpreter.
+
 ## A fourteen-state, two-symbol universal Turing machine
 
 **A fixed machine with 14 working states and two symbols computes every partial recursive function.** It uses one two-way tape with a finite input and zero everywhere else. Start in state L on the leftmost 1. Each of the 27 defined instructions writes one bit and moves one cell. The machine halts exactly when C reads 0.
@@ -163,6 +182,8 @@ Run `python3 tools/check_boundary14.py` with a C++17 compiler to reproduce the w
 Run `lake exe tape14 --check` to test the tape reader, fixed input format, compact byte writer and decision compiler. Run `python3 tools/check_dense14.py --long` to compare nine short files and the full self-simulation against an independent reconstruction. Run `python3 tools/check_solo14.py` to check the four-pass scans and three complete files. Run `python3 tools/check_reduce14.py` to rebuild the reduced programs and check their binary files. Run `python3 tools/check_poly14.py` to compare polynomial-time simulations with an independent packet interpreter. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Run `python3 tools/check_runner.py` to compare bounded runs with a separate simulator and `python3 tools/check_motion14.py` to verify head movement counts. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
 
 ## Credits
+
+The four-state machine uses the toggle layout and inverted outputs suggested in [a9lim’s System Z notes, sections 4 and 6.5](https://github.com/a9lim/utmost/blob/04c93310501408ea6fff16cebfb2d1b1e67461bf/universality/grill/system-4x5.md). The carry-one turn, shortened register and reduction through the binary queue give the halting construction proved here.
 
 The fourteen-state machine adapts the prefix-XOR reader and queue sweeps in the supplied notes *Four binary Grill Tag walkers* (`grill_walkers.md`). It has a new bit queue rule and compiler.
 
