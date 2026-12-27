@@ -1,5 +1,27 @@
 # Universal Turing machines in Lean
 
+## Seven states, three symbols, and a four-step cycle
+
+**Preliminary result.** For the fixed machine below, eventual periodicity on finite input is undecidable. A compiler turns a binary source machine and its initial configuration into a finite ternary tape. The source halts exactly when the target enters a cycle of least period four. The head otherwise visits arbitrarily large positive coordinates. The Lean proof of this new result is in progress.
+
+All 21 transitions are defined. The end condition is recurrence of the complete configuration, including the tape, state, and head position. This result leaves the explicit-halt question open.
+
+The tape extends in both directions with blank `0`. Each entry gives the symbol to write, the direction, and the next state.
+
+| State | `0` | `1` | `2` |
+|:---:|:---:|:---:|:---:|
+| A | `0RC` | `1LA` | `2LB` |
+| B | `0RD` | `2LB` | `1LA` |
+| C | `0RE` | `1RC` | `2RC` |
+| D | `1RF` | `1RD` | `2RD` |
+| E | `0LF` | `1RD` | `2LG` |
+| F | `2LG` | `0RC` | `0LA` |
+| G | `0LA` | `1LG` | `2LG` |
+
+The construction adapts the [eight-state Grill Tag machine](https://github.com/a9lim/utmost/blob/main/universality/8x3.md). State C doubles as a queue scanner and part of the one-symbol append operation. An empty dequeue erases the separator. The return sweep then crosses the program, and the machine cycles through A, C, E, G without changing the tape.
+
+For example, start in A on cell 3 of `211201222`, with cells numbered from 0. This encodes runs `[1, 0, 0]` and queue `100`. The head first reaches cell −2 at move 271 and the same configuration recurs at move 275.
+
 ## A two-state, thirteen-symbol universal Turing machine
 
 Lean verifies that this **two-state, thirteen-symbol Turing machine** simulates every finite-state binary Turing machine with respect to halting. It uses a single tape, blank in both directions outside a finite input, and halts by executing a designated instruction.
@@ -17,7 +39,7 @@ The source supplies a finite enumeration of its states, decidable state equality
 
 The [fixed-program theorem](UTMs/Grill13/Completeness.lean) strengthens the result. There exists a single program for which varying just the finite binary queue gives a recursively enumerable complete halting set. For every recursively enumerable predicate, Lean proves the existence of a primitive recursive input translation. The proof uses [Mathlib’s translations from partial recursive functions](UTMs/Computability/Partrec.lean) and establishes [primitive recursiveness of the queue encoder](UTMs/Computability/Queue.lean). The executable compiler above takes an explicit binary machine. The fixed-program theorem is existential.
 
-## Machine
+### Machine
 
 An entry gives the symbol to write, the direction to move and the next state. `H` halts after the write and move. Start in state 1 scanning the first `>` of `PP W > Q e`, where spaces are for readability, `W` is the encoded program and `Q` is the queue.
 
@@ -39,7 +61,7 @@ An entry gives the symbol to write, the direction to move and the next state. `H
 
 For example, the Grill Tag program `[1, 0]` on queue `1` starts on `PPppPpPPpP>Ie`. Lean [checks the exact run length of 2,488 transitions](UTMs/Grill13/Example.lean). The construction concerns two working states and thirteen tape symbols. The reversed dimensions are a separate question.
 
-## Proof guide
+### Proof guide
 
 1. [Binary machine to Genera Tag](UTMs/Binary/Compiler.lean). Store the bits on each side of the head as an integer, nearest bit first. Three generations update the stacks, distribute the scanned bit and reset the phase. This uses the [two-stack construction of Cocke and Minsky](https://research.ibm.com/publications/universality-of-tag-systems-with-p-2) and [Genera Tag](https://esolangs.org/wiki/Genera_Tag).
 2. [Genera Tag to Grill Tag](UTMs/Genera/Generation.lean). Each parent produces a pair of blocks. A halt child displaces the remaining blocks by `3a` program slots, so the queue drains. See the [Grill Tag block construction](https://esolangs.org/wiki/Grill_Tag#Computational_class).
