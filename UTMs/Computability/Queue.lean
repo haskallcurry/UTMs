@@ -38,13 +38,17 @@ private theorem repeated {α : Type} (w : α) (block : α → List Bool) :
   intro n
   simp [List.flatMap_def]
 
-variable {Q : Type} [DecidableEq Q] (M : Machine Q) (q : Q)
+variable {Q : Type} (M : Machine Q) (q : Q)
+
+/-- Assign a fixed binary block to each letter of the initial generation. -/
+def blocks (encode : Letter Q → List Bool) (c : Config Q) :=
+  if M.fetch c = none then [] else (initial c).flatMap encode
 
 /-- For each fixed scanned bit, the input queue consists of a header,
 a variable number of identical right-stack blocks and a trailer. -/
-theorem queue_tail_primrec (b : Bool) :
-    Primrec (fun bs => queue M (⟨q, [], b, bs⟩ : Config Q)) := by
-  simp only [queue, Machine.fetch, Genera.Grammar.forward, initial, cells, number,
+theorem blocks_tail_primrec (encode : Letter Q → List Bool) (b : Bool) :
+    Primrec (fun bs => blocks M encode (⟨q, [], b, bs⟩ : Config Q)) := by
+  simp only [blocks, Machine.fetch, initial, cells, number,
     replicate_zero, append_nil, flatMap_append, flatMap_cons, flatMap_nil]
   by_cases h : M.table q b = none
   · simp only [ite_eq_left h]; exact const _
@@ -53,14 +57,24 @@ theorem queue_tail_primrec (b : Bool) :
       (list_append.comp (const _) ((repeated _ _).comp number_primrec)) (const _)
 
 /-- The input translator is primitive recursive, including on the empty word. -/
-theorem queue_primrec : Primrec (fun w => queue M (input q w)) := by
+theorem blocks_primrec (encode : Letter Q → List Bool) :
+    Primrec (fun w => blocks M encode (input q w)) := by
   have hh : Primrec fun w : List Bool => w.headD false :=
     (option_getD.comp list_head? (const false)).of_eq fun _ => headD_eq_head?_getD.symm
-  have hf := Primrec.cond hh ((queue_tail_primrec M q true).comp list_tail)
-    ((queue_tail_primrec M q false).comp list_tail)
+  have hf := Primrec.cond hh ((blocks_tail_primrec M q encode true).comp list_tail)
+    ((blocks_tail_primrec M q encode false).comp list_tail)
   apply hf.of_eq
   intro w
   unfold input Tape.atRight
   cases w.headD false <;> rfl
+
+variable [DecidableEq Q]
+
+theorem queue_tail_primrec (b : Bool) :
+    Primrec (fun bs => queue M (⟨q, [], b, bs⟩ : Config Q)) :=
+  blocks_tail_primrec M q (grammar M).E b
+
+theorem queue_primrec : Primrec (fun w => queue M (input q w)) :=
+  blocks_primrec M q (grammar M).E
 
 end UTMs.Binary
