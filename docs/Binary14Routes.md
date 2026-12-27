@@ -4,7 +4,8 @@ Keep the [published machine](../README.md#machine) and replace only the
 three entries below. For instance, the last two rows put the output
 directly beside the halted head. All twelve tables start in L and have
 their only halt at C reading 0. They run the same cyclic queue program
-and use the same compiler.
+and use the same compiler. [Twelve more tables](Binary14Boundary.md)
+also change how the machine turns at the left end of the program.
 
 | F on 0 | F on 1 | C on 1 | Extra moves | Moves on `111010110110011` |
 |:---:|:---:|:---:|---:|---:|
@@ -33,7 +34,7 @@ on head position and tape. Five tables have the same total time.
 
 Open the [offline explorer](../tools/explore_binary14.html) and select
 **First F01**. The head is on the 0 at step 66. Choose `1RM` under
-**C reads 1**. After two moves the head is on the bit following 01.
+**Route**. After two moves the head is on the bit following 01.
 Try `1LF` instead. The table now also writes 1 at F on 0. During
 an ordinary return, F erases this temporary 1.
 

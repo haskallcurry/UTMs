@@ -26,7 +26,7 @@ The [independent runner](tools/run_compact14.py) uses only the exported file. It
 
 **The machine can [run itself from a file](docs/Binary14Dense.md#reproduce-the-self-simulation).** On `111010110110011` the reference table visits all 28 entries and halts in 640 steps. Simulating that same computation on the same table takes [13,539,169 queue periods](UTMs/Binary14/Dense/Example.lean). The file occupies 207.5 MiB plus one byte.
 
-**All twelve tables also support [polynomial-time simulation](docs/Binary14Solo.md).** For a fixed binary source the input size is linear in its tape length. The machine returns the final scanned bit and preserves divergence. The [Lean time bound](UTMs/Binary14/Solo/Bound.lean) counts individual head moves, including cleanup. Try `lake exe tape14 --solo ---1LA 1 --dense --packets 101 --moves` to execute the queue without creating a file.
+**All [24 tables](docs/Binary14Boundary.md) also support [polynomial-time simulation](docs/Binary14Solo.md).** For a fixed binary source the input size is linear in its tape length. The machine returns the final scanned bit and preserves divergence. The [Lean time bound](UTMs/Binary14/Boundary/Polynomial.lean) counts individual head moves, including cleanup. Try `lake exe tape14 --solo ---1LA 1 --dense --packets 101 --moves` to execute the queue without creating a file.
 
 ### Choosing an input format
 
@@ -73,13 +73,15 @@ Read an entry as write, move, next state. For instance, `0RJ` writes 0, moves ri
 
 The [search](docs/Binary14.md#6-reproducing-the-search) also found two interchangeable choices for F reading 1. Replace `0LC` by `0LL` or `0LM`. Lean [proves](UTMs/Binary14/Variants.lean) that all three machines have identical tapes and head positions after every step from L and halt at the same time. They [compute the same functions](UTMs/Binary14/Result/Partrec.lean) with the same input and output conventions.
 
-**Twelve tables share the same compiler.** A second [search in Lean](UTMs/Binary14/Routes/Search.lean) varies three instructions and checks 6,272 combinations. Exactly [twelve tables](docs/Binary14Routes.md), including the three above, pass the local return tests. A separate [proof for arbitrary tapes](UTMs/Binary14/Routes/Universal.lean) establishes that they agree on halting, the decoded answer and the final D0 count. Two leave the run of ones immediately beside the halted head.
+**Twenty-four tables share one compiler.** A second [search in Lean](UTMs/Binary14/Routes/Search.lean) varies three instructions and checks 6,272 combinations. Exactly [twelve tables](docs/Binary14Routes.md), including the three above, pass the local return tests. A separate [proof for arbitrary tapes](UTMs/Binary14/Routes/Universal.lean) establishes that they agree on halting, the decoded answer and the final D0 count. Two leave the run of ones immediately beside the halted head.
+
+A [wider search](tools/find_boundary14.cpp) also changes how the head turns at the left end of the program. It finds [twelve more tables](docs/Binary14Boundary.md), ten of which halt on a 1. Lean [proves universality with the same input and decoder](UTMs/Binary14/Boundary/Universal.lean) for all 24. Each takes [at most twice the reference time](UTMs/Binary14/Boundary/Finish.lean) on compiled inputs.
 
 **Try it.** Start on the first bit of `1010111010101011011010` in state L. The machine makes 429 transitions and stops in C on a zero. Lean [checks the exact count](UTMs/Binary14/Example.lean). This small program exercises both ways to append to the queue.
 
-An even shorter input, `111010110110011`, visits **every entry of the table**. The three interchangeable variants execute 640 transitions before the halt. Across all twelve tables, Lean [checks a visit time for every state and bit](UTMs/Binary14/Routes/Example.lean) and four different halt times of 640, 644, 646 and 668 moves.
+An even shorter input, `111010110110011`, visits **every entry of the table**. The three interchangeable variants execute 640 transitions before the halt. Across all 24 tables, Lean [checks a visit time for every state and bit](UTMs/Binary14/Boundary/Example.lean) and eight distinct halt times from 640 to 906 moves.
 
-Download and open the [offline tape explorer](tools/explore_binary14.html) to step through either example. With C on 1 set to `1LL`, select **Compare variants** and change the F instruction to see the three possible states, then step once to see them converge. **First F01** lets you compare the other return paths. You can also load your own finite input.
+Download and open the [offline tape explorer](tools/explore_binary14.html) to step through either example. With **Route** set to `1LL`, select **Compare variants** and change the F instruction to see the three possible states, then step once to see them converge. Choose **End** and switch to **Tip 0RV** to see a machine halt directly on the measured run. You can also load your own finite input.
 
 ### How it works
 
@@ -155,6 +157,8 @@ lake --wfail build
 ```
 
 Inspect the table, theorem statements and axiom dependencies with `lake env lean tools/Check.lean`. Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
+
+Run `python3 tools/check_boundary14.py` with a C++17 compiler to reproduce the wider search and compare the results with the [24 tables printed by Lean](tools/Tables14.lean).
 
 Run `lake exe tape14 --check` to test the tape reader, fixed input format, compact byte writer and decision compiler. Run `python3 tools/check_dense14.py --long` to compare nine short files and the full self-simulation against an independent reconstruction. Run `python3 tools/check_solo14.py` to check the four-pass scans and three complete files. Run `python3 tools/check_reduce14.py` to rebuild the reduced programs and check their binary files. Run `python3 tools/check_poly14.py` to compare polynomial-time simulations with an independent packet interpreter. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Run `python3 tools/check_runner.py` to compare bounded runs with a separate simulator and `python3 tools/check_motion14.py` to verify head movement counts. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
 

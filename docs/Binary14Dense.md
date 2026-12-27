@@ -3,8 +3,8 @@
 The fourteen-state machine can simulate its own 640-step example from
 a binary file of **207.5 MiB plus one byte**. The first 32 MiB hold the
 program. The rest holds the initial queue, its delimiters and blank
-padding. [Lean proves](../UTMs/Binary14/Dense/Decision.lean) that all
-[twelve tables](Binary14Routes.md) preserve the simulated bit and
+padding. [Lean proves](../UTMs/Binary14/Boundary/Files.lean) that all
+[24 tables](Binary14Boundary.md) preserve the simulated bit and
 divergence on every such input. The [numerical version](../UTMs/Binary14/Dense/Effective.lean)
 computes every partial recursive function.
 

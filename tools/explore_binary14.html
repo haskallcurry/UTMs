@@ -94,7 +94,7 @@ footer {margin:14px 0 0}
 <body>
 <header>
   <h1>14 states, 2 symbols</h1>
-  <span class="small">Single tape &nbsp; / &nbsp; blank 0 &nbsp; / &nbsp; start L &nbsp; / &nbsp; halt C0</span>
+  <span class="small">Single tape &nbsp; / &nbsp; blank 0 &nbsp; / &nbsp; start L &nbsp; / &nbsp; halt <span id="haltAt">C0</span></span>
 </header>
 <main>
 <section aria-label="Tape explorer">
@@ -108,9 +108,19 @@ footer {margin:14px 0 0}
         </select>
       </label>
       <div class="left">
-        <label>C reads 1
+        <label>Route
           <select id="route" class="mono">
-            <option>1LL</option><option>1RL</option><option>1LM</option><option>1RM</option><option>1LF</option>
+            <optgroup label="C reads 1">
+              <option>1LL</option><option>1RL</option><option>1LM</option><option>1RM</option><option>1LF</option>
+            </optgroup>
+            <optgroup label="Halt on 1, C reads 0">
+              <option value="lv">Tip 1LV</option><option value="rv0">Tip 0RV</option>
+              <option value="rv1">Tip 1RV</option><option value="rx0">Tip 0RX</option>
+              <option value="rx1">Tip 1RX</option>
+            </optgroup>
+            <optgroup label="Halt beyond the run">
+              <option value="pastV">Past 1LV</option><option value="pastX">Past 1LX</option>
+            </optgroup>
           </select>
         </label>
         <label>F reads 1
@@ -187,7 +197,7 @@ footer {margin:14px 0 0}
 </aside>
 </main>
 <footer class="small">Use ← and → to step. The viewer simulates up to 50,000 transitions locally.
-  All twelve tables agree on halting, the decoded result and the final D0 count from L.</footer>
+  On compiled inputs all 24 tables agree on halting, the decoded result and the final D0 count.</footer>
 <script>
 "use strict";
 const rules = {
@@ -224,8 +234,21 @@ function write(tape, p, bit) {
   if (bit === "1") tape.add(p);
   else tape.delete(p);
 }
+const turns = {lv:"1LV", rv0:"0RV", rv1:"1RV", rx0:"0RX", rx1:"1RX"};
+const past = {
+  pastV: {C1:"1LV", F0:"1RY", M0:"0RF", Y0:"0RC", Y1:"1LF"},
+  pastX: {C1:"1LX", F0:"1RY", M0:"0RF", Y0:"1RC", Y1:"1LF"}
+};
 function instruction(key, variant, route) {
   if (key === "F1") return variant;
+  if (!!past[route]) return past[route][key] || rules[key[0]][key[1]];
+  if (turns[route]) {
+    if (key === "C0") return turns[route];
+    if (key === "C1") return "halt";
+    if (key === "F0") return "0RM";
+    if (key === "Y0") return route.startsWith("rx") ? "1LC" : "0LC";
+    return rules[key[0]][key[1]];
+  }
   if (key === "C1") return route;
   if (key === "F0" && route === "1LF") return "1RC";
   return rules[key[0]][key[1]];
@@ -262,8 +285,10 @@ function load(word, time=0) {
   $("example").value = [...$("example").options].some(o => o.value === word) ? word : "";
   const route = $("route").value;
   const canUseC = route === "1LL" || route === "1RL";
-  if (!canUseC && $("variant").value === "0LC") $("variant").value = "0LL";
+  if (!!past[route] || (!canUseC && $("variant").value === "0LC")) $("variant").value = "0LL";
   $("variant").options[0].disabled = !canUseC;
+  $("variant").options[2].disabled = $("variant").disabled = !!past[route];
+  $("haltAt").textContent = turns[route] ? "C1" : "C0";
   const variant = $("variant").value;
   ({trace,first,marks,pair} = simulate(word,variant,route));
   tape = initial(word);
@@ -281,7 +306,14 @@ function load(word, time=0) {
     "1RL": "C turns right. Each F01 return costs two extra moves. With F1 set to 0LC, each F1 return also costs two extra moves.",
     "1LM": "C returns through M. Each F01 return costs two extra moves. F1 can return to L or M.",
     "1RM": "C inspects the bit after 01. The return costs four extra moves on 010 and two on 011. F1 can return to L or M.",
-    "1LF": "This choice changes F0 to 1RC. On a halt, the final run of ones extends to the head. Subtract one from its length for the usual reading."
+    "1LF": "This choice changes F0 to 1RC. On a halt, the final run of ones extends to the head. Subtract one from its length for the usual reading.",
+    lv: "C moves left to V on 0. The turn adds two neutral pairs per sweep. C halts on the rightmost 1 of the measured run.",
+    rv0: "C leaves a 0 and turns right to V. Each sweep adds one neutral pair. C halts on the rightmost 1 of the measured run.",
+    rv1: "C writes 1 and turns right to V. Each sweep adds two neutral pairs. C halts on the rightmost 1 of the measured run.",
+    rx0: "Y writes 1 and C turns right to X, which restores the zero. Each sweep adds one neutral pair. C halts on the rightmost 1 of the measured run.",
+    rx1: "Y and C both write 1. X restores a zero, leaving two neutral pairs. C halts on the rightmost 1 of the measured run.",
+    pastV: "M and F revisit the first program guard. The halt is one step farther right than on the original table. A zero separates the last 1 from the head.",
+    pastX: "X restores the zero written over by Y. At the halt, two extra ones extend the output run right up to the head."
   }[route];
   for (const [k,b] of buttons) {
     b.textContent = instruction(k,variant,route);
@@ -305,24 +337,29 @@ function seek(time, playing=false) {
   if (cursor === last) stop();
   render();
 }
-function runLength(p) {
-  let gap = 0;
-  while (tape.has(p-2-gap)) gap++;
-  return gap;
+function measurement(p) {
+  const tip = trace[cursor].bit === "1", extra = !!past[$("route").value];
+  const edge = tip ? p : p-2;
+  let length = 0;
+  while (tape.has(edge-length)) length++;
+  return {tip, extra, edge, length, gap: Math.max(0,length-Number(extra))};
 }
+function runLength(p) { return measurement(p).gap; }
 function renderTape() {
   const center = trace[cursor].p, strip = $("tape");
   const radius = Math.max(1, Math.floor((strip.clientWidth-34)/74));
-  const halt = trace[cursor].op === "halt", gap = halt ? runLength(center) : 0;
-  const shift = Math.min(radius-1,Math.max(0,gap+2-radius));
+  const halt = trace[cursor].op === "halt", result = halt ? measurement(center) : null;
+  const shift = halt ? Math.min(radius-1,Math.max(0,result.length+center-result.edge-radius)) : 0;
   const start = center-radius-shift, end = start+2*radius;
   const digits = [];
   strip.replaceChildren();
   for (let i=start; i<=end; ++i) {
     const cell = document.createElement("div"), n = document.createElement("small");
     cell.className = "cell" + (tape.has(i) ? " one" : "") + (i === center ? " head" : "");
-    if (i < center-1 && i >= center-1-gap) cell.classList.add("result");
-    if (halt && i === center-1 && tape.has(i)) cell.classList.add("marker");
+    if (halt && i <= result.edge && i > result.edge-result.length) {
+      cell.classList.add(result.extra && i === result.edge ? "marker" : "result");
+    }
+    if (halt && !result.tip && i === center-1 && tape.has(i)) cell.classList.add("marker");
     cell.textContent = tape.has(i) ? "1" : "0";
     digits.push(cell.textContent);
     n.textContent = i;
@@ -334,7 +371,7 @@ function renderTape() {
 }
 function render() {
   const {key,p,bit,op,events} = trace[cursor], halt = op === "halt";
-  $("status").textContent = halt ? "Halted · C0" : key[0] + " reads " + bit;
+  $("status").textContent = halt ? "Halted · " + key : key[0] + " reads " + bit;
   $("position").textContent = p;
   $("events").textContent = events;
   $("op").textContent = op;
@@ -357,14 +394,16 @@ function render() {
   $("coverage").textContent = visited + " / 28 visited";
   const prev = trace[cursor-1];
   if (halt) {
-    const gap = runLength(p);
-    $("focus").textContent = "C reads zero. " + (tape.has(p-1)
+    const {tip,extra,length,gap} = measurement(p);
+    $("focus").textContent = tip ? "C reads one. Counting leftward from the scanned cell gives " + gap + "." :
+      extra ? "C reads zero. The run two cells to the left has length " + length + ". Removing the extra 1 gives " + gap + "." :
+      "C reads zero. " + (tape.has(p-1)
       ? "The run touching the head has length " + (gap+1) + ". The usual reading is " + gap + "."
       : "The run starting two cells left of the head has length " + gap + ".");
   } else {
     $("focus").textContent =
-      cursor === pair ? "F sees 0 followed by 1. Step twice to see how C sends the head back toward L." :
-      prev?.key === "F1" ? "F just wrote 0 and moved left onto a 1. The F1 choice determines which state sees it." :
+      cursor === pair ? "F sees 0 followed by 1. Step twice to follow this return through " + op[2] + "." :
+      prev?.key === "F1" ? "F just wrote 0 and moved left. The F1 choice determines which state sees this cell." :
       prev?.key === "D0" ? "D just wrote 1 and moved right into F. Each command of an encoded queue program gives one such event." :
       "Compare variants jumps to the step after F first reads 1. First F01 finds F reading 0 with a 1 immediately to its right.";
   }
