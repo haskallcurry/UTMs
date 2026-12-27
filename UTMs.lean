@@ -14,3 +14,4 @@ public import UTMs.Binary14.Fixed.Trace
 public import UTMs.Binary14.Fixed.Access
 public import UTMs.Binary14.Fixed.Run
 public import UTMs.Binary14.Result.Run
+public import UTMs.Binary14.Compact.Example

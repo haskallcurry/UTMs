@@ -17,6 +17,19 @@ open UTMs
 #check Binary14.universal_input
 #check Binary14.repetition_complete
 #check Binary14.Variant.same_tape
+#check Binary14.Compact.simulates
+#check Binary14.Compact.universal
+#check Binary14.Compact.variants
+#check Binary14.Compact.interpreter
+#check Binary14.Compact.one_state_program_cells
+#check Binary14.Compact.input_length
+#check Binary14.Compact.exported
+#check Binary14.Compact.exported_size
+#check Binary14.Compact.file_universal
+#check Binary14.Compact.file_measures
+#check Binary14.Compact.run_correct
+#check Binary14.Compact.Example.sizes
+#check Binary14.Compact.Example.two
 #check Binary14.Result.universal
 #check Binary14.Result.functional_universality
 #check Binary14.Result.shared_interpreter
@@ -72,6 +85,19 @@ open UTMs
 #print axioms Binary14.repetition_complete
 #print axioms Binary14.Variant.same_tape
 #print axioms Binary14.Variant.result_universal
+#print axioms Binary14.Compact.simulates
+#print axioms Binary14.Compact.universal
+#print axioms Binary14.Compact.variants
+#print axioms Binary14.Compact.interpreter
+#print axioms Binary14.Compact.one_state_program_cells
+#print axioms Binary14.Compact.input_length
+#print axioms Binary14.Compact.exported
+#print axioms Binary14.Compact.exported_size
+#print axioms Binary14.Compact.file_universal
+#print axioms Binary14.Compact.file_measures
+#print axioms Binary14.Compact.run_correct
+#print axioms Binary14.Compact.Example.sizes
+#print axioms Binary14.Compact.Example.two
 #print axioms Binary14.Result.universal
 #print axioms Binary14.Result.functional_universality
 #print axioms Binary14.Result.shared_interpreter
