@@ -7,19 +7,36 @@ The companion check_binary14.py also measures gaps on actual short tapes.
 Requires Python 3.9 or later and enabled assertions.
 """
 
+from argparse import ArgumentParser
 from collections import deque
 from functools import cache
 from itertools import product
 
 
-def decode_gap(length):
-    """Recover a source's binary output from the run length alone."""
+def measure(length):
+    """Recover the packet clock, including any initial offset."""
     x = max(0, length - 3)
     if not x:
         return 0
     odd = x // (x & -x)
-    clock = odd // 18
+    return odd // 18
+
+
+def decode_gap(length):
+    """Read the compiler with a padded row and an initial offset."""
+    clock = measure(length)
     return clock % (1 << max(0, clock.bit_length() - 10))
+
+
+def decode_repeated(length):
+    """Read the compiler whose input varies by just one repetition count."""
+    m = measure(length)
+    if not m:
+        return 0
+    d = (m.bit_length() - 1) // 2 + 1
+    high = ((m + (1 << d)) >> (d + 1)) << (d + 1)
+    initial = high // (high & -high) // 107 if high else 0
+    return max(0, m + 496*initial - high)
 
 
 def scale(states):
@@ -32,7 +49,7 @@ def scale(states):
     return 8 * h * H
 
 
-def source(table, left, bit, right):
+def source(table, left, bit, right, limit):
     """State 0 starts at position 0. Either stack is nearest bit first."""
     tape = {0} if bit else set()
     for side, value in [(-1, left), (1, right)]:
@@ -45,7 +62,7 @@ def source(table, left, bit, right):
         (tape.add if write else tape.discard)(head)
         head += 1 if direction == 'R' else -1
         steps += 1
-        assert steps <= 3  # Test machines have acyclic control flow.
+        assert steps <= limit
     return steps, sum(1 << (i-head) for i in tape if i >= head)
 
 
@@ -138,12 +155,12 @@ def controller(table):
     return step
 
 
-def check(table, states, left, bit, right):
-    steps, answer = source(table, left, bit, right)
+def check(table, states, left, bit, right, repeated=False):
+    steps, answer = source(table, left, bit, right, 5 if repeated else 3)
     step = controller(table)
     roles = ['begin'] + ['L']*left + ['R']*right + ['end']
     row = [('broadcast', 0, 0, role) for role in roles]
-    initial = 1 << (len(row)-1).bit_length()
+    initial = len(row) if repeated else 1 << (len(row)-1).bit_length()
     row += [DUMMY] * (initial-len(row))
     packets = deque((0, letter, False, False, j) for letter in row for j in range(18))
     q = 9*bit
@@ -158,16 +175,41 @@ def check(table, states, left, bit, right):
         elapsed += 1
         assert elapsed < limit
     assert q == 17
-    clock = 496 * initial + elapsed
-    assert clock == 856 * size + answer
+    assert 496 * initial + elapsed == 856 * size + answer
+    clock = elapsed if repeated else 496 * initial + elapsed
     gap = (18*clock + q) * scale(states) + 3
-    assert decode_gap(gap) == answer
+    decode = decode_repeated if repeated else decode_gap
+    assert decode(gap) == answer
     return elapsed, answer
+
+
+def check_rounding():
+    cases = 0
+    for length in range(10):
+        for x in range(1 << length):
+            bits = '1' * (length + 3) + '0' + format(x, f'0{length}b')[::-1][:length]
+            count = int(bits[::-1], 2)
+            assert count == ((2*x+1) << (length+3)) - 1
+            initial = count + 2
+            threshold = 496 * initial
+            for t in (length + 5, length + 8, 64, 256):
+                for v in (0, 1, x, (1 << t)-1, threshold-1, threshold, threshold+1):
+                    if v >= 1 << t:
+                        continue
+                    m = 1712 * initial * 8**t + v - threshold
+                    gap = (18*m + 17) * scale(t) + 3
+                    assert decode_repeated(gap) == v
+                    cases += 1
+    print(f'Repeated input                 {cases} clock and rounding checks')
 
 
 def main():
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--long', action='store_true',
+                        help='also run the 505-million-step repeated input example')
+    args = parser.parse_args()
     assert scale(1) == 1 << 85
     total = cases = 0
     for left, bit, right in product(range(3), range(2), range(3)):
@@ -187,6 +229,13 @@ def main():
     ticks, result = check(prepend, 4, 0, 0, 3)
     assert result == 13
     print(f'Twice plus one                 6 maps to {result}, {ticks} packet updates')
+    check_rounding()
+    if args.long:
+        # Erase the preamble of the empty word, then halt.
+        strip = {(0, 1): (0, 'R', 0), (0, 0): (0, 'R', 1)}
+        ticks, result = check(strip, 2, 0, 1, 7, repeated=True)
+        assert result == 0 and ticks == 504884880
+        print(f'Repeated input                 7 copies, result {result}, {ticks} packet updates')
 
 
 if __name__ == '__main__':

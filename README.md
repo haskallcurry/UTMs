@@ -15,7 +15,7 @@ theorem functional_universality :
 
 The [output compiler](UTMs/Binary14/Result/Universal.lean) works for any finite binary machine and starting configuration. It preserves the binary number under and to the right of the final source head, least significant bit first. For example, Lean [proves](UTMs/Binary14/Result/Example.lean) that a program computing $2n+1$ gives 13 on input 6.
 
-For halting alone, the only variable input needed is the **number of copies of one fixed block**. There exist fixed binary strings $u,v,w$ such that the set of $n$ for which the machine halts on $uv^nw$ is recursively enumerable complete. The [proof](UTMs/Binary14/Repetition.lean) gives primitive recursive reductions from every recursively enumerable predicate.
+The [one-block theorem](UTMs/Binary14/Result/OneBlock.lean) goes further. **Only the number of copies of a fixed block needs to change**, even when both the program and the argument change. There exist fixed binary strings $u,v,w$ and primitive recursive maps $N,D$ such that all three machines on $uv^{N(i,n)}w$ compute program $i$ on argument $n$, with answer $D(G)$ for the measured run length $G$. Halting on $uv^kw$ is recursively enumerable complete as a predicate of $k$.
 
 ### Machine
 
@@ -48,6 +48,7 @@ The program cycles through integers $k$. Each integer consumes a bit from a queu
 
 * The [construction and proof guide](docs/Binary14.md) follows the tape sweeps, the cyclic program, the 18-position counter and the stopping mechanism.
 * The [output proof guide](docs/Binary14Output.md) explains how the machine returns a number and connects it to Mathlib's partial recursive functions.
+* The [one-block construction](docs/Binary14Output.md#one-variable-block-count) replaces the variable padding and initial gap with a preamble read by the source machine.
 * [`Binary14.simulates` and `Binary14.universal`](UTMs/Binary14/Universal.lean) relate the source to the fixed transition table at source step boundaries. Each continuing step takes a finite positive number of target transitions. A source halt permits finite cleanup.
 * The [fixed-program theorem](UTMs/Binary14/Completeness.lean) and [input theorem](UTMs/Binary14/Input.lean) prove RE-completeness both with a fixed program and under the leftmost input convention.
 

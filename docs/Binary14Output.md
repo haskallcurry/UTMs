@@ -193,7 +193,74 @@ also rules out a spurious target halt during an infinite source run.
    are primitive recursive. Composing the translations gives the
    [interpreter](../UTMs/Binary14/Result/Partrec.lean).
 
-## Checking the example
+## One variable block count
+
+The [one-block theorem](../UTMs/Binary14/Result/OneBlock.lean) combines
+numerical output with the simple input shape $uv^kw$. There are fixed
+binary strings $u,v,w$, a fixed primitive recursive count $N(i,n)$,
+and a fixed primitive recursive output map $D(G)$ such that $k=N(i,n)$
+runs program $i$ on argument $n$. The same words and maps work for all
+three tables. The set of $k$ giving a halt is recursively enumerable
+complete. This construction uses the same packet table design with a
+different initialization and readout.
+
+### Getting rid of the variable gap and padding
+
+For a fixed binary source and entry state, let $x$ be the value of its
+finite input word of length $a$, low bit first. Add one state to the
+**source**. It starts on a 1 with $a+3$ more ones, then a zero, then
+the original word to its right. It erases the ones and crosses the zero,
+entering the original state after exactly $a+5$ steps. The extra blanks
+on the left have no effect on the result.
+
+The initial right stack is now the number
+
+$$
+k=2^{a+3}(2x+1)-1.
+$$
+
+Use a row of $s=k+2$ letters with no padding, and start with a gap of
+just two ones. The program and header are fixed, followed by $k$ copies
+of the block for a right-stack letter, then a fixed trailer and phase
+suffix. See the [source preamble](../UTMs/Binary14/Result/Prefix.lean)
+and [physical input](../UTMs/Binary14/Result/RepeatedInput.lean).
+
+### Separating cost from answer
+
+Recover $m$ from $G$ as before, by stripping powers of two from $G-3$
+and dividing by 18. Suppose the source takes $t$ defined steps including
+the preamble and ends with numerical answer $y$. Each step multiplies
+the row size by eight and a final broadcast doubles it. Omitting the
+initial offset gives the [exact equation](../UTMs/Binary14/Result/Unpadded.lean)
+
+$$
+m + 496s = 1712s\cdot 2^{3t} + y.
+$$
+
+The preamble guarantees $s$ is odd, $\lfloor\log_2 s\rfloor + 6\le 2t$
+and $y<2^t$. The last bound holds because each step after the preamble
+can add at most one bit to the right of the head.
+
+Let $d=\lfloor (\log_2 m)/2\rfloor+1$ and round $m$ to the nearest
+multiple of $2^{d+1}$. The [rounding proof](../UTMs/Binary14/Result/Rounding.lean)
+shows both $496s$ and $y$ are smaller than $2^d$ and $d+1\le 3t+4$.
+Consequently the rounded value is exactly
+
+$$
+B=1712s\cdot 2^{3t}=107s\cdot 2^{3t+4}.
+$$
+
+Strip powers of two from $B$ and divide by 107 to recover $s$. Return
+$y=m+496s-B$. This works whether the correction $y-496s$ is positive,
+negative or zero. The decoder uses no copy count, initial word or
+source step count.
+
+For example, the empty word gives $k=7$. If the original source halts
+immediately, $s=9$, $t=5$ and $y=0$. The packet clock reaches
+504,884,880. Rounding gives 504,889,344 and the odd part is $963=107\cdot9$.
+The resulting answer is zero.
+
+## Checking the examples
 
 The full [input size](../UTMs/Binary14/Result/Size.lean) includes $514S_0$
 packets for the gap offset and initial data, plus a partial packet for
@@ -215,4 +282,6 @@ actual table and measure the final gap when they halt. The
 [packet tests](../tools/check_output.py) compare direct runs of binary
 source machines with execution of their packet programs until the queue
 empties. They include the 6-to-13 example, with 7,008,397 packet updates.
-The Lean proof depends on neither script.
+For the longer seven-copy example, run
+`python3 tools/check_output.py --long`. This processes all 504,884,880
+packet updates. The Lean proof depends on neither script.
