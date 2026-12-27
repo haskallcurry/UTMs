@@ -37,6 +37,9 @@ Use the [usual address names](Binary14Access.md#input-syntax) or
 `copies` and `suffix` for the first cells after $u$ and $uv^k$ respectively.
 A count of zero puts these two names at the same address.
 
+Use `lake exe tape14 --fixed 6 --run 13` or `lake exe tape14 --fixed 7 --run 10`
+to [check the outcomes](Binary14Run.md) using just the simulated steps.
+
 ## How the words are built
 
 The outer machine runs the [output compiler](Binary14Output.md).

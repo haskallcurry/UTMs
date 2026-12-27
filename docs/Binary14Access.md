@@ -50,6 +50,9 @@ to inspect the six-copy tape or `lake exe tape14 --wrap 11` to encode
 the fourteen-state input `11` with its output preserved. Both commands
 accept the same windows as the general reader.
 
+Replace the windows with `--run LIMIT` to [run a bounded simulation](Binary14Run.md)
+and calculate the exact D0 count and gap length on a source halt.
+
 ## Input syntax
 
 Use `lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]`.

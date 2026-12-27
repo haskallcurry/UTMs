@@ -17,6 +17,8 @@ The [output compiler](UTMs/Binary14/Result/Universal.lean) works for any finite 
 
 **Only one repetition count needs to change.** Lean [defines three fixed binary strings](UTMs/Binary14/Fixed/Words.lean) $u,v,w$ and [proves](UTMs/Binary14/Fixed/Universal.lean) that all three variants compute every partial recursive function on inputs $uv^kw$. A primitive recursive map takes a program index and argument to $k$. Halting on these inputs is recursively enumerable complete as a predicate of $k$. [Six copies halt and seven run forever](docs/Binary14Fixed.md).
 
+**The answer can also be read by counting transitions.** On the fixed words, count how often D reads 0 through the halt. That count alone [determines the answer](UTMs/Binary14/Fixed/Tally.lean). Try `lake exe tape14 --wrap 11 --run 18` to [calculate both measurements](docs/Binary14Run.md) from 18 simulated steps.
+
 **Every simulated step is observable**, including on infinite runs. Count how often D reads 0. At [specified counts](docs/Binary14Trace.md), the tape gives the source state, scanned bit and both sides of its tape. The [Lean proof](UTMs/Binary14/Observe/Explicit.lean) shows that the decoder needs only the enumeration of the source states.
 
 ### Machine
@@ -121,7 +123,7 @@ lake --wfail build
 
 Inspect the table, theorem statements and axiom dependencies with `lake env lean tools/Check.lean`. Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
-Run `lake exe tape14 --check` to test the tape reader and the fixed input format. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
+Run `lake exe tape14 --check` to test the tape reader and the fixed input format. Then run `python3 tools/check_runner.py` to compare its bounded runs with a separate simulator. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
 
 ## Credits
 

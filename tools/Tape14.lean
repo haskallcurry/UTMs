@@ -1,5 +1,6 @@
 import UTMs.Binary14.Fixed.Access
-import UTMs.Binary14.Fixed.Trace
+import UTMs.Binary14.Fixed.Run
+import UTMs.Binary14.Result.Run
 
 /-! Inspect a window of the compiled input without constructing the full tape. -/
 
@@ -103,7 +104,14 @@ def parseAction (n : Nat) (cs : List Char) : IO (Option (Binary.Action (Fin n)))
     if 'A' ≤ q then return some ⟨b == '1', dir, ⟨v,h⟩⟩
   throw (IO.userError s!"Unknown destination {q}.")
 
-def parseSource (table tape : String) : IO Input := do
+structure Source where
+  n : Nat
+  machine : Binary.Machine (Fin n)
+  config : Binary.Config (Fin n)
+
+def Source.input (s : Source) := Access.prepare s.machine s.config (itemId Fin.val)
+
+def parseSource (table tape : String) : IO Source := do
   let rows := table.splitOn "_"
   let n := rows.length
   if hn : 0 < n then
@@ -122,7 +130,7 @@ def parseSource (table tape : String) : IO Input := do
     unless (left ++ right).toList.all (fun c => c == '0' || c == '1') do
       throw (IO.userError "Enter a binary source tape.")
     let bits (w : String) := w.toList.map (· == '1')
-    return Access.prepare M ⟨⟨0,hn⟩, Tape.atRight false (bits left).reverse (bits right)⟩ (itemId Fin.val)
+    return ⟨n,M,⟨⟨0,hn⟩, Tape.atRight false (bits left).reverse (bits right)⟩⟩
   throw (IO.userError "The source needs a start state.")
 
 def anchors (s : Input) : List (String × Int) :=
@@ -162,11 +170,14 @@ def display (s : Input) (queries : List String) (extra : List (String × Int) :=
 
 def fixedId := itemId (fun q => Fixed.source.states.idxOf q)
 
-def showFixed (k : Nat) (queries : List String) : IO Unit := do
+def showInner (k : Nat) : IO Unit := do
   let bs := Fixed.inner k
   let inner := if bs.isEmpty then "(blank)" else String.ofList (bs.map (fun b => if b then '1' else '0'))
   IO.println s!"{k} copies, inner word {inner}"
   IO.println s!"First inner observation after {Fixed.events k (Fixed.ones k+2)} D0 events"
+
+def showFixed (k : Nat) (queries : List String) : IO Unit := do
+  showInner k
   display (Fixed.reader k fixedId) queries [("copies",Fixed.startCopies), ("suffix",Fixed.startSuffix k)]
 
 def readNat (s : String) : IO Nat := do
@@ -177,6 +188,51 @@ def wrap (s : String) : IO Nat := do
   unless s.toList.all (fun c => c == '0' || c == '1') do
     throw (IO.userError "Enter a binary word for the fourteen-state machine.")
   return Result.Repeat.count (s.toList.map (· == '1'))
+
+def halt (t g e : Nat) : IO Unit := do
+  IO.println s!"Halt after {t} simulated steps"
+  IO.println s!"Target D0 events  {e}"
+  IO.println s!"Target final gap  {g}"
+
+def running (t : Nat) : IO Unit := do
+  IO.println s!"Still running after {t} simulated steps. The next observation is guaranteed."
+
+def runFixed (k limit : Nat) (wrapped : Bool) : IO Unit := do
+  showInner k
+  IO.println s!"Preamble steps  {Fixed.ones k + 2}"
+  match Fixed.run k limit with
+  | .running => running limit
+  | .diverges t => IO.println s!"Diverges. The expanding sweep starts after {t} simulated steps."
+  | .halts t g e =>
+    halt t g e
+    if wrapped then
+      IO.println s!"Inner final gap  {Fixed.read g}"
+
+def runSource (s : Source) (limit : Nat) : IO Unit := do
+  match Result.run s.machine s.config limit with
+  | .running => running limit
+  | .halts t g e y =>
+    halt t g e
+    IO.println s!"Answer  {y}"
+
+def checkRuns : IO Unit := do
+  let .running := Fixed.run 6 12 | throw (IO.userError "Expected an unfinished run at step 12.")
+  let .halts 13 gap events := Fixed.run 6 13 | throw (IO.userError "Expected six copies to halt.")
+  unless gap == 343609882018787017487850831717742302549344518147 && Observe.fromD events == gap do
+    throw (IO.userError "The six-copy measurements disagree.")
+  let .running := Fixed.run 7 9 | throw (IO.userError "Unexpected early sweep detection.")
+  let .diverges 10 := Fixed.run 7 10 | throw (IO.userError "Expected seven copies to diverge.")
+  for (word,steps,g) in [("11",18,1), ("111010110110011",660,10), ("1010111010101011011010",456,7)] do
+    let k ← wrap word
+    let .halts t outer n := Fixed.run k steps | throw (IO.userError s!"Expected {word} to halt.")
+    unless t == steps && Observe.fromD n == outer && Fixed.read outer == g do
+      throw (IO.userError s!"Wrapped outcome mismatch for {word}.")
+  let s ← parseSource "0LB1LB_1LC1LC_0RD1RD_------" "011"
+  let .running := Result.run s.machine s.config 2 | throw (IO.userError "Unexpected early answer.")
+  let .halts 3 outer n 13 := Result.run s.machine s.config 3 | throw (IO.userError "Expected 13.")
+  unless Result.readGap outer == 13 && Result.oddPart (n-1)/32 == 7008397 do
+    throw (IO.userError "The packet and D0 counts disagree.")
+  IO.println "Source limits, divergence, D0 counts and exact output lengths verified"
 
 def checkFixed : IO Unit := do
   unless checkIndex fixedId 0 (Result.target Fixed.source).letters do
@@ -203,8 +259,8 @@ def checkFixed : IO Unit := do
 
 def check : IO Unit := do
   checkMasks
-  let seek ← parseSource "---1RA" "1"
-  let stop ← parseSource "------" "1"
+  let seek := (← parseSource "---1RA" "1").input
+  let stop := (← parseSource "------" "1").input
   unless seek.program == 2^91 && seek.size == 2 && seek.total == 718662878431390917712532209669 do
     throw (IO.userError "Unexpected one-state layout.")
   let atRule := 2426174754117307372384266881
@@ -215,23 +271,28 @@ def check : IO Unit := do
     let some i := locate seek addr | throw (IO.userError s!"Bad address {addr}.")
     unless readWindow seek i expected.length == expected do
       throw (IO.userError s!"Unexpected tape at {addr}.")
-  let prepend ← parseSource "0LB1LB_1LC1LC_0RD1RD_------" "011"
+  let prepend := (← parseSource "0LB1LB_1LC1LC_0RD1RD_------" "011").input
   unless prepend.program == 2^99 && prepend.size == 8 && prepend.total == prepend.phase+1 do
     throw (IO.userError "Unexpected layout for twice plus one.")
-  let both ← parseSource "---1RA" "11@001"
+  let both := (← parseSource "---1RA" "11@001").input
   unless both.size == 8 && both.total == both.phase+1 do
     throw (IO.userError "Source head position mismatch.")
   IO.println "Full tape windows, source-rule change and source head position verified"
   checkFixed
+  checkRuns
 
 def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --fixed COPIES [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --wrap WORD [OFFSET[:COUNT] ...]\n\
+  lake exe tape14 --from-events COUNT\n\
   lake exe tape14 --unwrap GAP\n\
   Example  lake exe tape14 ---1RA 1 start:16 delimiter-8:12 header:16 end-8:12\n\
   Each source row gives the actions on 0 and 1. Separate rows with _.\n\
   Use --- to halt. Start in A at @ or at the first bit when @ is absent.\n\
   An address can be an integer or a printed name with a signed offset.\n\
+  Replace the windows with --run LIMIT for a bounded simulation in source steps.\n\
+  On a fixed tape these steps include the preamble.\n\
+  --from-events converts a final D0 count to the gap for --fixed and --wrap.\n\
   --fixed reads the fixed universal tape. --wrap encodes a fourteen-state input.\n\
   --unwrap recovers the inner run length from the final gap of a --wrap input.\n\
   Use lake exe tape14 --check to run the finite cross-checks."
@@ -243,11 +304,18 @@ def main (args : List String) : IO UInt32 := do
     match args with
     | ["--check"] => Tape14.check
     | ["--help"] => IO.println Tape14.usage
+    | ["--fixed", count, "--run", limit] =>
+      Tape14.runFixed (← Tape14.readNat count) (← Tape14.readNat limit) false
+    | ["--wrap", word, "--run", limit] =>
+      Tape14.runFixed (← Tape14.wrap word) (← Tape14.readNat limit) true
+    | ["--from-events", count] => IO.println (Observe.fromD (← Tape14.readNat count))
     | "--fixed" :: count :: queries => Tape14.showFixed (← Tape14.readNat count) queries
     | "--wrap" :: word :: queries => Tape14.showFixed (← Tape14.wrap word) queries
     | ["--unwrap",gap] => IO.println (Fixed.read (← Tape14.readNat gap))
+    | [table, tape, "--run", limit] =>
+      Tape14.runSource (← Tape14.parseSource table tape) (← Tape14.readNat limit)
     | table :: tape :: queries =>
-      Tape14.display (← Tape14.parseSource table tape) queries
+      Tape14.display (← Tape14.parseSource table tape).input queries
     | _ =>
       IO.eprintln Tape14.usage
       return 2
