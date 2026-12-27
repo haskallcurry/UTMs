@@ -16,13 +16,6 @@ namespace UTMs.Binary14.Watch
 
 open State StateTransition
 
-def Event (x : Config) : Prop := x.state = D ∧ x.tape.read = false
-
-instance (x : Config) : Decidable (Event x) := inferInstanceAs (Decidable (_ ∧ _))
-
-def logged (f : Config → Option Config) (p : Config × ℕ) : Option (Config × ℕ) :=
-  (f p.1).map (fun c => (c, if Event p.1 then p.2+1 else p.2))
-
 def tally (f : Config → Option Config) (c : Config) : Part ℕ :=
   (eval (logged f) (c,0)).map Prod.snd
 

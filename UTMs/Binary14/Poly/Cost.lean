@@ -83,13 +83,9 @@ theorem duration_bound {P n z R : ℕ} {a : Stats}
     Nat.mul_comm R 6,pow_two] at h₁ h₂ h₃ ⊢
   omega
 
-variable {T} [Nonempty α]
-
-theorem steps_bound {c : Counter.Cfg α} (hq : c.pos = 0) {k : ℕ}
-    (h : runFor T.tick k c = some ⟨3,[]⟩) :
-    ∃ n, (∃ z, runFor step n (Binary.input .L (T.input 0 c)) = some z ∧ step z = none) ∧
-      n ≤ 75*((c.data.length+k+1)*2^T.depth)^2 := by
-  refine ⟨_,exact_steps (q := 3) (by omega) h 0,?_⟩
+theorem input_bound (T : Rules α) (c : Counter.Cfg α) (hq : c.pos = 0) (k : ℕ) :
+    duration (2^T.depth) 0 (T.payload c).length ((T.payload c).count false) (printed T k c) ≤
+      75*((c.data.length+k+1)*2^T.depth)^2 := by
   have hp := Nat.two_pow_pos T.depth
   obtain ⟨hl,hb⟩ := printed_bound T c k
   apply duration_bound _ _ count_le_length _ hb
@@ -99,5 +95,14 @@ theorem steps_bound {c : Counter.Cfg α} (hq : c.pos = 0) {k : ℕ}
     rw [Nat.mul_comm T.cells]
     omega
   · rw [Nat.succ_mul]; omega
+
+variable {T} [Nonempty α]
+
+theorem steps_bound {c : Counter.Cfg α} (hq : c.pos = 0) {k : ℕ}
+    (h : runFor T.tick k c = some ⟨3,[]⟩) :
+    ∃ n, (∃ z, runFor step n (Binary.input .L (T.input 0 c)) = some z ∧ step z = none) ∧
+      n ≤ 75*((c.data.length+k+1)*2^T.depth)^2 := by
+  refine ⟨_,exact_steps (q := 3) (by omega) h 0,?_⟩
+  exact input_bound T c hq k
 
 end UTMs.Binary14.Motion

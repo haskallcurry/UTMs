@@ -40,17 +40,8 @@ theorem pad {T : Binary.Machine State} {x y u : Config} {i j n : ℕ} (h : More 
       exact ih (x := a) (y := extra a m) ⟨m,rfl⟩ hu
 
 theorem plain {f : Config → Option Config} {x y : Config} {n i j : ℕ}
-    (h : runFor (logged f) n (x,i) = some (y,j)) : runFor f n x = some y := by
-  induction n generalizing x i with
-  | zero => cases h; rfl
-  | succ n ih =>
-    rw [runFor,logged] at h
-    rw [runFor]
-    cases he : f x with
-    | none => rw [he] at h; cases h
-    | some a =>
-      rw [he] at h
-      exact ih (x := a) h
+    (h : runFor (logged f) n (x,i) = some (y,j)) : runFor f n x = some y :=
+  erase_log h
 
 theorem progress {α : Type} {f : α → Option α} {x y : α} {n : ℕ} (hn : 0 < n)
     (h : runFor f n x = some y) : Reaches₁ f x y := by

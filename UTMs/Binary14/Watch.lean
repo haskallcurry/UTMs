@@ -16,6 +16,26 @@ namespace UTMs.Binary14.Watch
 
 open State StateTransition
 
+def Event (x : Config) : Prop := x.state = D ∧ x.tape.read = false
+
+instance (x : Config) : Decidable (Event x) := inferInstanceAs (Decidable (_ ∧ _))
+
+def logged (f : Config → Option Config) (p : Config × ℕ) : Option (Config × ℕ) :=
+  (f p.1).map (fun c => (c, if Event p.1 then p.2+1 else p.2))
+
+theorem erase_log {f : Config → Option Config} {x y : Config} {n i j : ℕ}
+    (h : runFor (logged f) n (x,i) = some (y,j)) : runFor f n x = some y := by
+  induction n generalizing x i with
+  | zero => cases h; rfl
+  | succ n ih =>
+    rw [runFor,logged] at h
+    rw [runFor]
+    cases he : f x with
+    | none => rw [he] at h; cases h
+    | some a =>
+      rw [he] at h
+      exact ih (x := a) h
+
 /-- Pause at D0. The ordinary halt C0 still ends a run. -/
 def pause (f : Config → Option Config) (x : Config) : Option Config :=
   if x.state = D ∧ x.tape.read = false then none else f x

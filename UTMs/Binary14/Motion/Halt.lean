@@ -72,7 +72,7 @@ theorem settle {m : ℕ} {p : Bits} {x : Config}
   rw [count_nil, Nat.mul_zero, Nat.add_zero] at h₂
   subst i
   obtain ⟨z,hz,he⟩ := failed hp (0+(u.length+a.size+a.ones)) (g+(u.length+a.size))
-  have ht := (hs.trans hi).trans hz
+  have ht := (hs.trans hi.moves).trans hz
   rw [Nat.zero_add, ← Nat.add_assoc 1] at ht
   exact ⟨_,ht,he⟩
 
