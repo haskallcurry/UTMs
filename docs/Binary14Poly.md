@@ -11,7 +11,8 @@ number starting at the source head. It expands the stacks into unary
 and can take exponential time. The construction here keeps a separate
 record for each bit. During simulation, the state, scanned bit and both
 stacks survive in the [representation](../UTMs/Binary14/Poly/Run.lean).
-At halt the cleanup saves only the scanned bit.
+At halt the cleanup saves only the scanned bit. A [reader watching the run](Binary14Readback.md)
+can retain the entire last configuration, including both stacks.
 
 ## Try it
 
@@ -43,7 +44,9 @@ Target head moves  3914685888831753698921963995
 
 With a limit of 1123 the packet runner certifies that another operation
 is possible. With `--run 0` the source runner gives the exact D0 count
-for the next source checkpoint. A D0 event is a transition in state D
+for the next source checkpoint. Use `--observe 1` to recover the
+configuration at that checkpoint or `--record 1` for the final tape
+and numerical answer. A D0 event is a transition in state D
 reading 0. A limit reached while running leaves the eventual outcome open.
 
 Omit the limit flag to see the tape size. For one source state the
@@ -192,7 +195,9 @@ $$
 For a fixed source and $m\le t$ this is $O((t+1)^4\log^2(t+2))$.
 The bound follows from the per-scan cost and a
 [quadratic bound](../UTMs/Binary14/Poly/Cost.lean) on the tape sweeps
-in terms of the number of input and executed packets.
+in terms of the number of input and executed packets. The
+[prefix theorem](../UTMs/Binary14/Readback/Time.lean) also gives
+this bound for reaching step $t$ on a nonterminating computation.
 
 ## Cross-checks
 

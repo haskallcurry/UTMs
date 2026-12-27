@@ -2,7 +2,7 @@ import UTMs.Binary14.Fixed.Access
 import UTMs.Binary14.Fixed.Run
 import UTMs.Binary14.Result.Run
 import UTMs.Binary14.Motion.Run
-import UTMs.Binary14.Poly.Fast
+import UTMs.Binary14.Readback.Last
 
 /-! Inspect a tape window, run a source, or export a compact binary input. -/
 
@@ -352,6 +352,28 @@ def runPoly (s : Source) (limit : Nat) : IO Unit := do
     IO.println s!"Source stopped after {simulated t}"
     showReport r
 
+def snapshot {n : Nat} (d : Binary.Config (Fin n)) : String :=
+  let bits (xs : List Bool) := String.ofList (xs.map fun b => if b then '1' else '0')
+  let state := Char.ofNat ('A'.toNat+d.state.val)
+  let tape := bits d.tape.left.reverse ++ "@" ++ bits (d.tape.read :: d.tape.right)
+  s!"{state}  {tape}"
+
+def recordOutput (s : Source) (limit : Nat) : IO Unit := do
+  match Poly.record s.machine s.config limit with
+  | none => IO.println s!"Still running after {simulated limit}."
+  | some d =>
+    IO.println s!"Final source  {snapshot d}"
+    IO.println s!"Answer  {Result.answer d}"
+
+def showPoint (s : Source) (t : Nat) (packets : Bool) : IO Unit := do
+  let v := if packets then Poly.inspect s.machine s.config t else Poly.predict s.machine s.config t
+  let some (k,d,_) := v | do
+    IO.println s!"No checkpoint at step {t}. The source halted earlier."
+    return
+  IO.println s!"Source step {t}  {snapshot d}"
+  IO.println s!"Packet operations  {k}"
+  IO.println s!"Target D0 events  {k * Poly.period s.machine}"
+
 def checkPoly : IO Unit := do
   let s ← parseSource "1RA---" "1@01"
   let .running n := Poly.run s.machine s.config 0 | throw (IO.userError "Unexpected early halt.")
@@ -364,7 +386,19 @@ def checkPoly : IO Unit := do
     throw (IO.userError "Unexpected polynomial-time measurements.")
   unless (Poly.packets s.machine s.config 1123 false).isNone do
     throw (IO.userError "The packet limit was ignored.")
-  IO.println "Source and packet clocks, final bit and individual head moves verified"
+  let some (k,d,_) := Poly.inspect s.machine s.config 1 | throw (IO.userError "Missing checkpoint.")
+  unless k == 896 && d.tape.left == [true,true] && d.tape.read && d.tape.right.isEmpty &&
+      (Poly.inspect s.machine s.config 2).isNone do throw (IO.userError "Incorrect snapshot.")
+  let pre ← parseSource "0LB1LB_1LC1LC_0RD1RD_------" "011"
+  let some out := Poly.record pre.machine pre.config 3 | throw (IO.userError "Missing final snapshot.")
+  unless snapshot out == "D  0@1011" && Result.answer out == 13 &&
+      (Poly.record pre.machine pre.config 2).isNone do throw (IO.userError "Incorrect recording.")
+  let sweep ← parseSource "1RA1RA" "0"
+  for i in [0,1,2,7,17] do
+    let a := Poly.inspect sweep.machine sweep.config i
+    unless a.isSome && a == Poly.predict sweep.machine sweep.config i do
+      throw (IO.userError s!"Sweep checkpoint mismatch at step {i}.")
+  IO.println "Checkpoints, source and packet clocks, final bit and individual head moves verified"
 
 def check : IO Unit := do
   checkMasks
@@ -395,6 +429,7 @@ def check : IO Unit := do
 def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --compact TABLE TAPE [--export FILE [MAX_MiB]]\n\
   lake exe tape14 --poly TABLE TAPE [--run LIMIT | --packets LIMIT [--moves]]\n\
+  lake exe tape14 --poly TABLE TAPE [--at STEP | --observe STEP | --record LIMIT]\n\
   lake exe tape14 --fixed COPIES [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --wrap WORD [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --from-events COUNT\n\
@@ -412,6 +447,8 @@ def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
   Use --moves LIMIT in place of --run LIMIT to also count individual head moves on halt.\n\
   --export writes a new file, up to 1024 MiB by default. --read-compact GAP decodes the answer.\n\
   --poly uses the polynomial-time compiler and returns the final scanned bit.\n\
+  --at predicts a source checkpoint. --observe reads it by executing the packet queue.\n\
+  --record retains the full source configuration at halt, with a limit in source steps.\n\
   --packets limits packet operations. An optional --moves also measures the original physical table.\n\
   Use lake exe tape14 --check to run the finite cross-checks."
 
@@ -424,6 +461,12 @@ def main (args : List String) : IO UInt32 := do
     | ["--help"] => IO.println Tape14.usage
     | ["--poly", table, tape] =>
       Tape14.showPoly (← Tape14.parseSource table tape)
+    | ["--poly", table, tape, "--at", t] =>
+      Tape14.showPoint (← Tape14.parseSource table tape) (← Tape14.readNat t) false
+    | ["--poly", table, tape, "--observe", t] =>
+      Tape14.showPoint (← Tape14.parseSource table tape) (← Tape14.readNat t) true
+    | ["--poly", table, tape, "--record", limit] =>
+      Tape14.recordOutput (← Tape14.parseSource table tape) (← Tape14.readNat limit)
     | ["--poly", table, tape, "--run", limit] =>
       Tape14.runPoly (← Tape14.parseSource table tape) (← Tape14.readNat limit)
     | ["--poly", table, tape, "--packets", limit] =>
@@ -431,7 +474,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--poly", table, tape, "--packets", limit, "--moves"] =>
       Tape14.runPackets (← Tape14.parseSource table tape) (← Tape14.readNat limit) true
     | "--poly" :: _ =>
-      throw (IO.userError "Use --poly TABLE TAPE with an optional --run LIMIT or --packets LIMIT [--moves].")
+      throw (IO.userError "Use --poly TABLE TAPE with --at STEP, --observe STEP, --record LIMIT, --run LIMIT or --packets LIMIT [--moves].")
     | ["--read-compact", gap] => IO.println (Compact.readGap (← Tape14.readNat gap))
     | ["--compact", table, tape, "--run", limit] =>
       Tape14.runCompact (← Tape14.parseSource table tape) (← Tape14.readNat limit) false

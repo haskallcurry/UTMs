@@ -58,11 +58,15 @@ def delay(v, a, b, z):
 def compare(word, choices, limit=192):
     cells = {i for i, c in enumerate(word) if c == '1'}
     paths = [(v, enumerate(run(patch(*v), cells))) for v in choices]
-    a = b = z = skip = 0
+    a = b = z = skip = seen = 0
     for n, s in zip(range(limit+1), run(TABLE, cells)):
         if n < skip:
             continue
-        q, x, _, tape = s
+        q, x, events, tape = s
+        if events != seen:
+            assert events == seen+1
+            right = {i-x for i in tape if i > x}
+
         for v, path in paths:
             k = n + delay(v, a, b, z)
             for i, other in path:
@@ -70,11 +74,15 @@ def compare(word, choices, limit=192):
                     break
             else:
                 raise AssertionError((word, v, n, k))
+            if events != seen:
+                assert other[2] == events and k <= 2*n
+                assert {i-other[1] for i in other[3] if i > other[1]} == right
             if q == 'C' and v[0] == '1RC':
                 assert x not in tape and x-1 not in tape
                 assert other == (*s[:3], tape | {x-1})
             else:
                 assert s == other, (word, v, n, k, s, other)
+        seen = events
         if q == 'F':
             if x in tape:
                 a += 1

@@ -238,6 +238,7 @@ def evaluate(table, word, limit, timer):
             out.extend(tail)
         data = out
 
+    views = []
     times = [0]
     for t in range(limit+2):
         row = [x[1] for x in data[::4]]
@@ -247,8 +248,11 @@ def evaluate(table, word, limit, timer):
         assert len(row) == 1+width+t+cap and width+t <= cap < 2*(width+t+1)
         assert all(x[-1] == ('timer', 1) for x in row[-cap:])
         assert [[x[-1][1] for x in row if x[-1][0] == side] for side in BITS] == stacks
+        left = ''.join(map(str, reversed(stacks[0])))
+        right = ''.join(map(str, stacks[1]))
+        views.append(f'Source step {t}  {chr(65+state)}  {left}@{bit}{right}')
         if t > limit:
-            return times, None, count, None
+            return times, None, count, None, views
         if (state, bit) not in table:
             for _ in range(100):
                 sweep()
@@ -261,7 +265,7 @@ def evaluate(table, word, limit, timer):
                 cells = initial*156*p.H
                 zeros = cells//2-initial*p.S*p.r
                 moves = printed.head_moves(256*p.H, 2, cells, zeros)
-            return times, bit, count, moves
+            return times, bit, count, moves, views
         for _ in range(3*cap.bit_length()):
             old = len(data)
             for _ in range(7):
@@ -280,7 +284,7 @@ def test(rows, word, limit=12, timed=False):
     arg = '_'.join(rows)
     table = source(rows)
     args = ('--poly', arg, word)
-    times, b, count, moves = evaluate(table, word, limit, Timing(table) if timed else None)
+    times, b, count, moves, views = evaluate(table, word, limit, Timing(table) if timed else None)
     t = len(times)-1
     n = 2+35040*len(rows)
     k = (n-1).bit_length()
@@ -292,7 +296,15 @@ def test(rows, word, limit=12, timed=False):
     assert cli(*args) == [f'{m} stack records, {cap} clock cells',
                           f'{n} packet labels, {256*h} commands per period',
                           f'{cells} cells including the trailing blank']
+    for flag in ('--at', '--observe'):
+        for i in sorted({0, t//2, t}):
+            assert cli(*args, flag, i) == [views[i], f'Packet operations  {times[i]}',
+                                           f'Target D0 events  {times[i]*256*h}']
+        if b is not None:
+            assert cli(*args, flag, t+1) == [
+                f'No checkpoint at step {t+1}. The source halted earlier.']
     if t:
+        assert cli(*args, '--record', t-1) == [f'Still running after {simulated(t-1)}.']
         assert cli(*args, '--run', t-1) == [
             f'Still running after {simulated(t-1)}.',
             f'Next source checkpoint at D0 event {times[-1]*256*h}']
@@ -300,6 +312,9 @@ def test(rows, word, limit=12, timed=False):
     if b is None:
         assert cli(*args, '--packets', count)[0].startswith('Packet limit reached')
         return t, 'limit', count
+    final = views[t].split('  ', 1)[1]
+    answer = int(final.split('@')[1][::-1], 2)
+    assert cli(*args, '--record', limit) == [f'Final source  {final}', f'Answer  {answer}']
     report = [f'Halt after {count} packet operations and cleanup',
               f'Target D0 events  {(256*count+117)*h+1}',
               f'Target final gap  {(156*count+117)*h+3}', f'Final scanned bit  {b}']
@@ -309,6 +324,33 @@ def test(rows, word, limit=12, timed=False):
         assert cli(*args, '--packets', count, '--moves') == report+[f'Target head moves  {moves}']
         print(f'{arg} {word} verified {moves} head moves')
     return t, b, count
+
+
+def direct_view(rows, word):
+    """Count from the two actual source stacks, including stored zeros."""
+    table = source(rows)
+    stacks = [[], list(map(int, word[1:]))]
+    bit, q, phase, total = int(word[0]), 0, 0, 0
+    for t in range(641):
+        if (q, bit) not in table:
+            left = ''.join(map(str, reversed(stacks[0])))
+            right = ''.join(map(str, stacks[1]))
+            return t, chr(65+q), f'{left}@{bit}{right}', total
+        n = len(word)-1+t
+        k = (max(1, n)-1).bit_length()
+        cap = 1 << k
+        w, d, q = table[q, bit]
+        remaining = len(stacks[d])
+        split = 0
+        for _ in range(k):
+            remaining = (remaining+1)//2
+            split += remaining
+        bit = stacks[d].pop(0) if stacks[d] else 0
+        stacks[1-d].insert(0, w)
+        full = n == cap
+        total += 28*((3*k+3)*(n+cap+1)+1) + 2*(cap+n+split+bit+phase-full) + 6*(1+cap*full)
+        phase = full
+    raise AssertionError('Expected a halt by step 640')
 
 
 def self_test(long):
@@ -321,10 +363,18 @@ def self_test(long):
                 'Target D0 events  126305888467878412289',
                 'Target final gap  76967650834186764291', 'Final scanned bit  0']
     assert cli(*args, '--run', 640) == ['Source stopped after 640 simulated steps']+expected
+    assert direct_view(program.split('_'), args[2]) == (
+        640, 'D', '0101010101010101010101011111011011111111110@0', 459450112)
+    checkpoint = ['Source step 640  D  0101010101010101010101011111011011111111110@0',
+                  'Packet operations  459450112', 'Target D0 events  126292685131746377728']
+    assert cli(*args, '--at', 640) == checkpoint
+    assert cli(*args, '--at', 641) == ['No checkpoint at step 641. The source halted earlier.']
     if long:
         lines = check_output([str(EXE), *args, '--packets', '459498145'], text=True, timeout=900)
         assert lines.splitlines() == expected
-        print('The self-simulation also passed all 459498145 packet operations')
+        lines = check_output([str(EXE), *args, '--record', '640'], text=True, timeout=900)
+        assert lines.splitlines() == ['Final source  '+checkpoint[0].split('  ', 1)[1], 'Answer  0']
+        print('The self-simulation passed all 459498145 packet operations and full tape readout')
 
 
 def main():
@@ -358,7 +408,9 @@ def main():
         steps += t
         count += k
     print(f'{sum(answers.values())} cases, {steps} steps, {count} packets, {dict(answers)}')
-    for invalid in [[], ['------', '0', '--packets', '-1'], ['------', '0', '--run', 'abc'],
+    for invalid in [[], ['1RA1RA', '0', '--at', '-1'], ['------', '1', '--observe', 'zz'],
+                    ['------', '', '--record', '-1'], ['------', '0', '--packets', '-1'],
+                    ['------', '0', '--run', 'abc'],
                     ['------', '1', '--moves'], ['------', '1', '--run', '3', '--moves']]:
         assert run([EXE, '--poly', *invalid], capture_output=True, timeout=5).returncode != 0
     self_test(args.long)

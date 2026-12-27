@@ -163,6 +163,8 @@ class Program:
         stride = 156*self.H
         for x, d in enumerate(self.delta):
             a = self.packet(x)
+            taps = range(2*self.base, 2*self.base+4*self.k, 4)
+            assert int(''.join(str(a[i//8] >> (i%8) & 1) for i in taps), 2) == x
             w = b''.join((b'\x00\x01' if a[i//8] >> (i%8) & 1 else b'\x01')*k
                          for i, k in prog)
             assert len(w) == stride + 39*self.H*d
@@ -173,6 +175,8 @@ class Program:
                 assert len(self.out[x][q]) == n
                 for j, y in enumerate(self.out[x][q]):
                     u = v[j*stride:(j+1)*stride]
+                    # Recover the packet label from the right-hand cells alone.
+                    assert int(''.join(str(u[i]) for i in taps), 2) == y
                     b = self.packet(y)
                     assert u[1::2] == b'\x01'*(stride//2)
                     assert all(u[i] == b[i//8] >> (i%8) & 1 for i, _ in prog)
