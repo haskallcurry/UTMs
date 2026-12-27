@@ -76,4 +76,28 @@ theorem Simulates.halts_iff {R : α → β → Prop} (h : Simulates f g R)
   · exact iff_of_true (h.stop hr ha) (halts_now ha)
   exact tr_eval_dom hs (a₁ := a) (a₂ := b) (.inl ⟨hr, ha⟩)
 
+/-- A nonempty run of the source gives a nonempty run of the target. -/
+theorem Simulates.run {R : α → β → Prop} (h : Simulates f g R)
+    {a a' : α} {b : β} (hr : R a b) (hs : Reaches₁ f a a') :
+    ∃ b', R a' b' ∧ Reaches₁ g b b' := by
+  induction hs with
+  | single hstep => exact h.step hr hstep
+  | tail _ hstep ih =>
+    obtain ⟨u, hu, hs⟩ := ih
+    obtain ⟨v, hv, ht⟩ := h.step hu hstep
+    exact ⟨v, hv, hs.trans ht⟩
+
+/-- Compose two simulations, preserving strict progress and finite cleanup. -/
+theorem Simulates.trans {γ : Type*} {k : γ → Option γ}
+    {R : α → β → Prop} {S : β → γ → Prop} (h : Simulates f g R) (i : Simulates g k S) :
+    Simulates f k (Relation.Comp R S) where
+  step := by
+    rintro a c a' ⟨b, hab, hbc⟩ ha
+    obtain ⟨b', hr, hs⟩ := h.step hab ha
+    obtain ⟨c', ht, hu⟩ := i.run hbc hs
+    exact ⟨c', ⟨b', hr, ht⟩, hu⟩
+  stop := by
+    rintro a c ⟨_, hab, hbc⟩ ha
+    exact (i.halts_iff hbc).mpr (h.stop hab ha)
+
 end UTMs
