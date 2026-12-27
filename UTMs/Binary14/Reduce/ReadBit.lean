@@ -42,22 +42,30 @@ theorem read_bit {Q : Type} (M : Binary.Machine Q) (c : Binary.Config Q) (r : Ro
       Part.map_none,Part.map_none,Part.map_none]
     exact ⟨rfl,rfl⟩
 
+theorem Plan.Valid.frame_bound {α : Type} {T : Compact.Rules α} {p : Plan α}
+    {c : Counter.Cfg α} {roots : List α} (h : p.Valid T roots) (hc : p.Active T c)
+    (P : Compact.Frame (p.rules T)) (r : Route) {k : ℕ} (hk : runFor T.tick k c = some ⟨3,[]⟩)
+    {w : List Bool} (hw : Compact.Padding.More (Binary.input .L (P.input 0 (p.convert T c)))
+      (Binary.input .L w)) (hq : c.pos = 0) {b : ℕ} (he : c.data.length+k+1 ≤ b) :
+    ∃ n, n ≤ 150*(b*2^P.depth)^2 ∧ r.Finishes (Binary.input .L w) n := by
+  let a := p.convert T c
+  obtain ⟨n,hs,hn⟩ := Motion.Timing.steps_bound P (show a.pos = 0 from hq) (h.end_run hc hk)
+  have hw' : Motion.Stops .C w n :=
+    (Motion.variant_stops (.inl rfl) (w := P.input 0 a) hs).padding hw
+  rw [Motion.Stops,variant_C] at hw'
+  obtain ⟨x,y,z,hz,hb,ht⟩ := Route.halt_times _ n hw'
+  have hp := Nat.pow_le_pow_left (Nat.mul_le_mul_right (2^P.depth) he) 2
+  have hl := Poly.delay_le r x y z n hz hb
+  refine ⟨_,?_,ht r⟩
+  rw [show a.data.length = c.data.length from length_map _] at hn
+  omega
+
 theorem Plan.Valid.moves_bound {α : Type} {T : Compact.Rules α} {p : Plan α}
     {c : Counter.Cfg α} {roots : List α} (h : p.Valid T roots) (hc : p.Active T c)
     (r : Route) {k : ℕ} (hk : runFor T.tick k c = some ⟨3,[]⟩)
     {w : List Bool} (hw : Compact.Padding.More (Binary.input .L (p.word T c 0))
       (Binary.input .L w)) (hq : c.pos = 0) {b : ℕ} (he : c.data.length+k+1 ≤ b) :
-    ∃ n, n ≤ 150*(b*2^(p.rules T).depth)^2 ∧ r.Finishes (Binary.input .L w) n := by
-  let a := p.convert T c
-  obtain ⟨n,hs,hn⟩ := Motion.steps_bound (show a.pos = 0 from hq) (h.end_run hc hk)
-  have hw' : Motion.Stops .C w n :=
-    (Motion.variant_stops (.inl rfl) (w := p.word T c 0) hs).padding hw
-  rw [Motion.Stops,variant_C] at hw'
-  obtain ⟨x,y,z,hz,hb,ht⟩ := Route.halt_times _ n hw'
-  have hp := Nat.pow_le_pow_left (Nat.mul_le_mul_right (2^(p.rules T).depth) he) 2
-  have hl := Poly.delay_le r x y z n hz hb
-  refine ⟨_,?_,ht r⟩
-  rw [show a.data.length = c.data.length from length_map _] at hn
-  omega
+    ∃ n, n ≤ 150*(b*2^(p.rules T).depth)^2 ∧ r.Finishes (Binary.input .L w) n :=
+  h.frame_bound hc (p.rules T).frame r hk hw hq he
 
 end UTMs.Binary14.Reduce

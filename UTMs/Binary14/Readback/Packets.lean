@@ -46,6 +46,7 @@ theorem parse_packed {xs : List α} (h : T.Packed xs x)
     rw [nil_append,parse,chunks_short hl,Nat.mod_eq_of_lt hl,hm,Nat.mul_div_cancel _ hu]
     rfl
   | @cons a xs p rest hp _ ih =>
+    change T.Packet a p at hp
     have hl : (physical p).length = T.cells := by
       rw [physical_length,hp.1,period,cells]; omega
     rw [append_assoc,physical_append,parse,length_append,hl,Nat.add_mod_left,

@@ -17,7 +17,7 @@ unchanged. All statements allow extra blank cells on the right.
 namespace UTMs.Binary14.Reduce
 
 open List StateTransition Watch
-open Compact (Rules)
+open Compact (Rules Frame)
 open Compact.Padding (More)
 
 def Observed (r : Route) (w : List Bool) (g e : ℕ) :=
@@ -60,39 +60,50 @@ theorem image_size {i : Compact.Image} (h : i.Forms (p.word T c g)) :
 variable {p T c} {roots : List α} (h : p.Valid T roots) (hc : p.Active T c)
 include h hc
 
-theorem Valid.binary (r : Route) {w : List Bool} (hw : More (Binary.input .L (p.word T c g))
-    (Binary.input .L w)) : Halts r.tm.step (Binary.input .L w) ↔ Halts T.tick c := by
-  refine (r.equivalent _).trans ?_
-  exact (tr_eval_dom (Compact.Padding.respects machine) hw).trans
-    (((p.rules T).input_correct _ _ hc.1).trans (h.halts hc))
-
 theorem Valid.end_run {k : ℕ} (hk : runFor T.tick k c = some ⟨3,[]⟩) :
     runFor (p.rules T).tick k (p.convert T c) = some ⟨3,[]⟩ :=
   (h.run hc hk).2
 
-theorem Valid.measures (r : Route) {k : ℕ} (hk : runFor T.tick k c = some ⟨3,[]⟩)
-    {w : List Bool} (hw : More (Binary.input .L (p.word T c g)) (Binary.input .L w)) :
-    let s := (p.rules T).scale
+variable (P : Frame (p.rules T))
+
+theorem Valid.binary_frame (r : Route) {w : List Bool} (hw : More (Binary.input .L (P.input g (p.convert T c)))
+    (Binary.input .L w)) : Halts r.tm.step (Binary.input .L w) ↔ Halts T.tick c := by
+  refine (r.equivalent _).trans ?_
+  exact (tr_eval_dom (Compact.Padding.respects machine) hw).trans
+    ((P.input_correct _ _ hc.1).trans (h.halts hc))
+
+theorem Valid.measures_frame (r : Route) {k : ℕ} (hk : runFor T.tick k c = some ⟨3,[]⟩)
+    {w : List Bool} (hw : More (Binary.input .L (P.input g (p.convert T c))) (Binary.input .L w)) :
+    let s := P.scale
     Observed r w (g + (4*k+3)*39*2^s + 3) (Compact.totalD s k) := by
-  let S := p.rules T
   have hq : (p.convert T c).pos < 4 := hc.1
   have hu := h.end_run hc hk
-  obtain ⟨v,hv,hr⟩ := (S.timed g (p.convert T c) hq).advance_many hu
+  obtain ⟨v,hv,hr⟩ := (P.timed g (p.convert T c) hq).advance_many hu
   obtain ⟨z,hz,hg⟩ := hv.finish
-  have he : z ∈ eval machine.step (Binary.input .L (p.word T c g)) := by
-    rw [word,Rules.left_start,reaches_eval hr]
+  have he : z ∈ eval machine.step (Binary.input .L (P.input g (p.convert T c))) := by
+    rw [Frame.left_start,reaches_eval hr]
     exact hz
-  have ht := Rules.input_total hq hu g (r := State.C) (.inl rfl)
+  have ht := Frame.input_total (P := P) hq hu g (r := State.C) (.inl rfl)
   rw [variant_C] at ht
   constructor
   · have hh := (r.same_result (Binary.input State.L w).tape id).trans
       (Compact.Padding.same_output machine hw id)
     refine hh.trans (Part.eq_some_iff.mpr ((Part.mem_map_iff _).mpr ⟨z,he,?_⟩))
-    change Result.gap z.tape = g+(4*k+3)*39*2^S.scale+3
-    rw [hg,Rules.cells,Rules.unitSize,← S.scale_eq]
+    change Result.gap z.tape = g+(4*k+3)*39*2^P.scale+3
+    rw [hg,Frame.cells,Frame.unitSize,← P.scale_eq]
     grind
   · exact (r.same_tally _).trans ((Compact.Padding.same_count machine hw).trans
       (ht.tally_eq he.choose))
+
+theorem Valid.binary (r : Route) {w : List Bool} (hw : More (Binary.input .L (p.word T c g))
+    (Binary.input .L w)) : Halts r.tm.step (Binary.input .L w) ↔ Halts T.tick c :=
+  h.binary_frame g hc (p.rules T).frame r hw
+
+theorem Valid.measures (r : Route) {k : ℕ} (hk : runFor T.tick k c = some ⟨3,[]⟩)
+    {w : List Bool} (hw : More (Binary.input .L (p.word T c g)) (Binary.input .L w)) :
+    let s := (p.rules T).scale
+    Observed r w (g + (4*k+3)*39*2^s + 3) (Compact.totalD s k) :=
+  h.measures_frame g hc (p.rules T).frame r hk hw
 
 end Plan
 

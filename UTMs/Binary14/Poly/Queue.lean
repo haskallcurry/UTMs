@@ -71,14 +71,14 @@ def loop : ℕ → ℕ → Queue α → Stats → Option (ℕ × Stats)
     | some (x,xs,ys) => loop n (i+1) (put T c.pos x xs ys) (a ++ score x)
 
 /-- If timing is disabled, the accumulator need not be inspected. -/
-def Correct (timed : Bool) (n i : ℕ) (c : Queue α) (a : Stats) : Option (ℕ × Stats) → Prop
+def Works (P : Compact.Frame T) (timed : Bool) (n i : ℕ) (c : Queue α) (a : Stats) : Option (ℕ × Stats) → Prop
   | none => ∃ u, runFor T.tick (n+1) c.flat = some u
   | some (k,v) => ∃ j ≤ n, ∃ q, k = i+j ∧ runFor T.tick j c.flat = some ⟨q,[]⟩ ∧
-      (timed = true → v = a ++ printed T j c.flat)
+      (timed = true → v = a ++ Timing.printed P j c.flat)
 
-theorem loop_ok (timed : Bool)
-    (hs : timed = true → ∀ x, score x = Stats.ofBits (Compact.physical (T.raw x)))
-    (n i : ℕ) (c : Queue α) (a : Stats) : Correct T timed n i c a (loop T score n i c a) := by
+theorem works (P : Compact.Frame T) (timed : Bool)
+    (hs : timed = true → ∀ x, score x = Stats.ofBits (Compact.physical (P.raw x)))
+    (n i : ℕ) (c : Queue α) (a : Stats) : Works T P timed n i c a (loop T score n i c a) := by
   induction n generalizing i c a with
   | zero =>
     rw [loop]
@@ -107,8 +107,18 @@ theorem loop_ok (timed : Bool)
         refine ⟨j+1,by omega,q,by omega,?_,?_⟩
         · rw [runFor,one T _ h,Option.bind_some]; exact hr
         · intro ht
-          rw [hv ht,Stats.assoc,hs ht,printed,one T _ h,taken _ h]
+          rw [hv ht,Stats.assoc,hs ht,Timing.printed,one T _ h,taken _ h]
           rfl
+
+def Correct (timed : Bool) (n i : ℕ) (c : Queue α) (a : Stats) : Option (ℕ × Stats) → Prop
+  | none => ∃ u, runFor T.tick (n+1) c.flat = some u
+  | some (k,v) => ∃ j ≤ n, ∃ q, k = i+j ∧ runFor T.tick j c.flat = some ⟨q,[]⟩ ∧
+      (timed = true → v = a ++ printed T j c.flat)
+
+theorem loop_ok (timed : Bool)
+    (hs : timed = true → ∀ x, score x = Stats.ofBits (Compact.physical (T.raw x)))
+    (n i : ℕ) (c : Queue α) (a : Stats) : Correct T timed n i c a (loop T score n i c a) :=
+  works T score T.frame timed hs n i c a
 
 end Queue
 

@@ -22,7 +22,7 @@ variable {α : Type} {T : Rules α} {c d : Counter.Cfg α} {k : ℕ}
 theorem printed_count (h : runFor T.tick k c = some d) :
     k*T.cells+(printed T k c).ones = k*2^T.depth := by
   induction k generalizing c with
-  | zero => simp [printed,Stats.nil]
+  | zero => simp [printed,Timing.printed,Stats.nil]
   | succ k ih =>
     rw [runFor] at h
     obtain ⟨e,he,hk⟩ := Option.bind_eq_some_iff.mp h
@@ -33,8 +33,10 @@ theorem printed_count (h : runFor T.tick k c = some d) :
       have hh : 2*T.period = T.cells := by rw [Rules.period,Rules.cells]; omega
       rw [hh] at hp
       have := ih hk
-      rw [printed]
+      rw [printed,Timing.printed]
       simp only [he,Option.getD,Stats.app_ones,Nat.succ_mul]
+      change (k*T.cells+T.cells) + ((Stats.ofBits (physical (T.raw x))).ones +
+        (printed T k e).ones) = _
       omega
 
 theorem cost_mono {P n m l : ℕ} {a : Stats} (h : m ≤ l) : cost P 0 0 n m a ≤ cost P 0 0 n l a := by

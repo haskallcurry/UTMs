@@ -30,27 +30,39 @@ namespace Numeric
 
 open Compact (physical phase)
 
-def pad (b : Bool) := physical (replicate (phase b * (rules M).unitSize) false)
+variable (P : Compact.Frame (rules M))
+
+def signalWord (x : Binary.Letter Q) :=
+  physical (((Compact.first (Result.entry x)).map
+    ((plan M).project (Compact.target M))).flatMap P.packet)
+
+def pad (b : Bool) := physical (replicate (phase b * P.unitSize) false)
 
 theorem payload (c : Binary.Config Q) :
-    (rules M).payload ((plan M).convert (Compact.target M) (start c)) =
-      (Binary.middle c).flatMap (literal M (plan M)) ++
+    P.payload ((plan M).convert (Compact.target M) (start c)) =
+      (Binary.middle c).flatMap (signalWord M P) ++
       (replicate ((Result.initial c).length - (Binary.middle c).length) .dummy).flatMap
-        (literal M (plan M)) ++ pad M c.tape.read := by
+        (signalWord M P) ++ pad M P c.tape.read := by
   rw [Result.initial_length]
-  unfold Compact.Rules.payload Plan.convert start Compact.state Compact.row Result.initial
-    literal pad rules
+  unfold Compact.Frame.payload Plan.convert start Compact.state Compact.row Result.initial
+    signalWord pad
   simp only [physical,map_append,flatMap_append,flatMap_map,flatMap_assoc,map_flatMap]
 
-theorem word_primrec : Primrec fun w => word M (Binary.input q w) := by
+theorem frame_primrec : Primrec fun w =>
+    let c := Binary.input q w
+    P.input (Compact.bias (2^P.scale) (Compact.letters c))
+      ((plan M).convert (Compact.target M) (start c)) := by
   have hs : Primrec fun w => Compact.letters (Binary.input q w) :=
     (Result.initial_size_primrec q).of_eq fun _ => (Compact.letters_ok _).symm
-  have hg := nat_add.comp ((Compact.bias_primrec (2^(rules M).scale)).comp hs) (const 2)
-  have hp : Primrec fun w => (rules M).payload
+  have hg := nat_add.comp ((Compact.bias_primrec (2^P.scale)).comp hs) (const 2)
+  have hp : Primrec fun w => P.payload
       ((plan M).convert (Compact.target M) (start (Binary.input q w))) :=
-    (Result.padded_primrec q (literal M (plan M)) (pad M)).of_eq fun _ => (payload M _).symm
-  exact list_append.comp (const (pairs (rules M).storeWord))
+    (Result.padded_primrec q (signalWord M P) (pad M P)).of_eq fun _ => (payload M P _).symm
+  exact list_append.comp (const (pairs P.storeWord))
     (list_cons.comp (const false) (Result.queue_primrec.comp hg hp))
+
+theorem word_primrec : Primrec fun w => word M (Binary.input q w) :=
+  frame_primrec M q (rules M).frame
 
 theorem file_primrec : Primrec fun w => fileWord M (Binary.input q w) :=
   (append_padding.comp (word_primrec M q)).of_eq fun w => by rw [word_length,exported]
@@ -82,19 +94,21 @@ namespace Decision
 open Parity
 open Poly (Control Cell direction init capacity initial)
 
+variable (P : Compact.Frame (rules M))
+
 def encode (x : Letter (Control Q) Cell) :=
-  Compact.physical (((Gate.start x).map ((plan M).project (table M))).flatMap (rules M).packet)
+  Compact.physical (((Gate.start x).map ((plan M).project (table M))).flatMap P.packet)
 
 def data (b : Bool) (xs : List Bool) :=
   let s : Control Q := ⟨q,b,.check⟩
-  encode M (.head s false) ++
-    xs.flatMap (fun x => encode M (.body s (.record (init (direction M q b) (.bit .right x))))) ++
-    (replicate (capacity xs.length) true).flatMap (fun _ => encode M (.body s (.timer true)))
+  encode M P (.head s false) ++
+    xs.flatMap (fun x => encode M P (.body s (.record (init (direction M q b) (.bit .right x))))) ++
+    (replicate (capacity xs.length) true).flatMap (fun _ => encode M P (.body s (.timer true)))
 
 theorem payload (w : List Bool) :
-    (rules M).payload ((plan M).convert (table M) (initial M (Binary.input q w))) =
-      data M q (w.headD false) w.tail := by
-  unfold Compact.Rules.payload Plan.convert initial Poly.config Controller.start Gate.initial
+    P.payload ((plan M).convert (table M) (initial M (Binary.input q w))) =
+      data M q P (w.headD false) w.tail := by
+  unfold Compact.Frame.payload Plan.convert initial Poly.config Controller.start Gate.initial
     Controller.row Poly.memory Poly.beginRow Poly.row Poly.load Poly.control Binary.input
     Tape.atRight Poly.ticks data encode
   simp only [map_nil,nil_append,Compact.phase,Bool.false_eq_true,↓reduceIte,Nat.zero_mul,
@@ -103,21 +117,25 @@ theorem payload (w : List Bool) :
   simp [Compact.physical,flatMap_assoc,capacity,append_assoc]
   rw [flatMap_replicate,flatMap_replicate]
 
-theorem data_primrec (b : Bool) : Primrec (data M q b) :=
+theorem data_primrec (b : Bool) : Primrec (data M q P b) :=
   Poly.layout_primrec _ _ _
 
-theorem word_primrec : Primrec fun w => word M (Binary.input q w) := by
+theorem frame_primrec : Primrec fun w =>
+    P.input 0 ((plan M).convert (table M) (initial M (Binary.input q w))) := by
   have hh : Primrec fun w : List Bool => w.headD false :=
     (option_getD.comp list_head? (const false)).of_eq fun _ => headD_eq_head?_getD.symm
-  have hp : Primrec fun w => (rules M).payload ((plan M).convert (table M)
+  have hp : Primrec fun w => P.payload ((plan M).convert (table M)
       (initial M (Binary.input q w))) := by
-    apply (Primrec.cond hh ((data_primrec M q true).comp list_tail)
-      ((data_primrec M q false).comp list_tail)).of_eq
+    apply (Primrec.cond hh ((data_primrec M q P true).comp list_tail)
+      ((data_primrec M q P false).comp list_tail)).of_eq
     intro w
-    rw [payload]
+    rw [payload M q P]
     cases w.headD false <;> rfl
-  exact list_append.comp (const (pairs (rules M).storeWord))
+  exact list_append.comp (const (pairs P.storeWord))
     (list_cons.comp (const false) (Result.queue_primrec.comp (const 2) hp))
+
+theorem word_primrec : Primrec fun w => word M (Binary.input q w) :=
+  frame_primrec M q (rules M).frame
 
 theorem file_primrec : Primrec fun w => fileWord M (Binary.input q w) :=
   (append_padding.comp (word_primrec M q)).of_eq fun w => by rw [word_length,exported]

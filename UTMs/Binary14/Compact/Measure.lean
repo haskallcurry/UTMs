@@ -25,19 +25,19 @@ def totalD (scale k : ℕ) := (256*k+117)*2^scale+1
 
 def gapSize (scale s k : ℕ) := bias (2^scale) s + (4*k+3)*39*2^scale + 3
 
-namespace Rules
+namespace Frame
 
-variable {α : Type} [Nonempty α] {T : Rules α} {g : ℕ} {s : Config}
+variable {α : Type} [Nonempty α] {T : Rules α} {P : Frame T} {g : ℕ} {s : Config}
 
-theorem residual_total (h : T.Timed g ⟨3,[]⟩ s) :
-    Total step (117*2^T.scale + 1) s := by
+theorem residual_total (h : P.Timed g ⟨3,[]⟩ s) :
+    Total step (117*2^P.scale + 1) s := by
   have he := h.last.2
-  rw [← T.scale_eq, show 117*(2*T.h) = 3*(2*T.unitSize) by rw [unitSize]; omega]
+  rw [← P.scale_eq, show 117*(2*P.h) = 3*(2*P.unitSize) by rw [unitSize]; omega]
   exact he
 
-theorem packet_total {k : ℕ} {c : Counter.Cfg α} (h : T.Timed g c s)
+theorem packet_total {k : ℕ} {c : Counter.Cfg α} (h : P.Timed g c s)
     (hr : runFor T.tick k c = some ⟨3, []⟩) :
-    Total step (totalD T.scale k) s := by
+    Total step (totalD P.scale k) s := by
   by_cases hk : k = 0
   · subst k; cases hr; exact residual_total h
   obtain ⟨_, hu, hs⟩ := h.span_many (by omega) hr
@@ -49,11 +49,32 @@ theorem packet_total {k : ℕ} {c : Counter.Cfg α} (h : T.Timed g c s)
 theorem input_total {k : ℕ} {c : Counter.Cfg α} (hq : c.pos < 4)
     (hr : runFor T.tick k c = some ⟨3, []⟩) (g : ℕ)
     {r : State} (h : r = C ∨ r = L ∨ r = M) :
-    Total (variant r).step (totalD T.scale k) (Binary.input L (T.input g c)) := by
-  have hn := packet_total (T.timed g c hq) hr
+    Total (variant r).step (totalD P.scale k) (Binary.input L (P.input g c)) := by
+  have hn := packet_total (P.timed g c hq) hr
   rw [Total, Variant.monitor_input h, Variant.monitor_input h, first_event _ _ _
     (by rw [totalD]; omega), first_event _ _ _ (by omega)]
   exact hn
+
+end Frame
+
+namespace Rules
+
+variable {α : Type} [Nonempty α] {T : Rules α} {g : ℕ} {s : Config}
+
+theorem residual_total (h : T.Timed g ⟨3,[]⟩ s) :
+    Total step (117*2^T.scale + 1) s :=
+  Frame.residual_total (P := T.frame) h
+
+theorem packet_total {k : ℕ} {c : Counter.Cfg α} (h : T.Timed g c s)
+    (hr : runFor T.tick k c = some ⟨3, []⟩) :
+    Total step (totalD T.scale k) s :=
+  Frame.packet_total (P := T.frame) h hr
+
+theorem input_total {k : ℕ} {c : Counter.Cfg α} (hq : c.pos < 4)
+    (hr : runFor T.tick k c = some ⟨3, []⟩) (g : ℕ)
+    {r : State} (h : r = C ∨ r = L ∨ r = M) :
+    Total (variant r).step (totalD T.scale k) (Binary.input L (T.input g c)) :=
+  Frame.input_total (P := T.frame) hq hr g h
 
 end Rules
 

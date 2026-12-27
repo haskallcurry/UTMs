@@ -28,7 +28,7 @@ theorem printed_succ (T : Rules α) (k q : ℕ) (x : α) (xs : List α) :
 theorem printed_add {c d : Counter.Cfg α} (h : runFor T.tick k c = some d) (n : ℕ) :
     printed T (k+n) c = printed T k c ++ printed T n d := by
   induction k generalizing c with
-  | zero => cases h; rw [Nat.zero_add,printed,Stats.nil_app]
+  | zero => cases h; rw [Nat.zero_add,printed,Timing.printed,Stats.nil_app]
   | succ k ih =>
     rcases c with ⟨q, _ | ⟨x,xs⟩⟩
     · cases h
@@ -60,7 +60,7 @@ theorem printed_constant {z : α} (hz : Stable T z) (hu : ∀ x ∈ xs, x = z)
     (h : runFor T.tick k ⟨q,xs⟩ = some ⟨r,[]⟩) :
     printed T k ⟨q,xs⟩ = Stats.repeated k (Stats.logical (T.raw z)) := by
   induction k generalizing q xs with
-  | zero => simp [printed,Stats.nil,Stats.repeated]
+  | zero => simp [printed,Timing.printed,Stats.nil,Stats.repeated]
   | succ k ih =>
     cases xs with
     | nil => cases h
@@ -99,7 +99,7 @@ theorem batch_ok {f : α → Stats} {z : α} (hz : Stable T z)
     rw [batch]
     split
     · rename_i h₀
-      rw [h₀,printed,Stats.app_nil]
+      rw [h₀,printed,Timing.printed,Stats.app_nil]
     · rename_i h₀
       split
       · rename_i he

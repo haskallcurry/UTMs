@@ -29,20 +29,22 @@ theorem base_primrec : Primrec base := by
 
 variable {Q : Type} [DecidableEq Q] (M : Binary.Machine Q) (q : Q)
 
+variable (P : Compact.Frame (rules M))
+
 def encode (x : Token Q) :=
-  Compact.physical ((rules M).packet ((plan M).project (table M) x))
+  Compact.physical (P.packet ((plan M).project (table M) x))
 
 def data (b : Bool) (xs : List Bool) :=
   let s := Control.mk q b .pick
-  let emit := fun v a => encode M (.body s (init (Poly.direction M q b) (v,a)) .start)
-  (Controller.heads s .start).flatMap (encode M) ++
+  let emit := fun v a => encode M P (.body s (init (Poly.direction M q b) (v,a)) .start)
+  (Controller.heads s .start).flatMap (encode M P) ++
     if xs = [] then emit .spent true
     else (xs.take (base xs.length)).flatMap (fun x => emit (.bit .right x) true) ++
       (xs.drop (base xs.length)).flatMap (fun x => emit (.bit .right x) false)
 
 theorem data_eq (w : List Bool) :
-    (rules M).payload ((plan M).convert (table M) (initial M (Binary.input q w))) =
-      data M q (w.headD false) w.tail := by
+    P.payload ((plan M).convert (table M) (initial M (Binary.input q w))) =
+      data M q P (w.headD false) w.tail := by
   let b := w.headD false
   let xs := w.tail
   let s := Control.mk q b .pick
@@ -52,15 +54,15 @@ theorem data_eq (w : List Bool) :
   have he : (initial M (Binary.input q w)).data = labels := by
     simp [initial,config,load,Poly.load,Binary.input,Tape.atRight,labels,us,s,b,xs,control,
       Controller.start]
-  rw [Compact.Rules.payload,Reduce.Plan.convert]
+  rw [Compact.Frame.payload,Reduce.Plan.convert]
   dsimp only
   rw [he,show (initial M (Binary.input q w)).pos = 0 from rfl,Nat.zero_mul,replicate_zero,append_nil]
-  have hl : Compact.physical ((labels.map ((plan M).project (table M))).flatMap (rules M).packet)
-      = labels.flatMap (encode M) := by
+  have hl : Compact.physical ((labels.map ((plan M).project (table M))).flatMap P.packet)
+      = labels.flatMap (encode M P) := by
     simp only [Compact.physical,flatMap_map,flatMap_assoc]
     rfl
   rw [hl]
-  change labels.flatMap (encode M) = data M q b xs
+  change labels.flatMap (encode M P) = data M q P b xs
   simp only [labels,Controller.records,flatMap_append,flatMap_map,data,us,s]
   by_cases hx : xs = []
   · rw [hx]
@@ -70,11 +72,11 @@ theorem data_eq (w : List Bool) :
     simp only [seed,hn,Bool.false_eq_true,↓reduceIte,hx,mark,length_map,← map_take,← map_drop,
       flatMap_append,flatMap_map]
 
-theorem data_primrec (b : Bool) : Primrec (data M q b) := by
+theorem data_primrec (b : Bool) : Primrec (data M q P b) := by
   have ha := base_primrec.comp (list_length (α := Bool))
   let s := Control.mk q b .pick
-  let emit := fun v a => encode M (.body s (init (Poly.direction M q b) (v,a)) .start)
-  exact list_append.comp (const ((Controller.heads s .start).flatMap (encode M)))
+  let emit := fun v a => encode M P (.body s (init (Poly.direction M q b) (v,a)) .start)
+  exact list_append.comp (const ((Controller.heads s .start).flatMap (encode M P)))
     (Primrec.ite (Primrec.eq.comp .id (const [])) (const (emit .spent true))
       (list_append.comp
         (list_flatMap (list_take.comp ha .id)
@@ -82,18 +84,22 @@ theorem data_primrec (b : Bool) : Primrec (data M q b) := by
         (list_flatMap (list_drop.comp ha .id)
           ((dom_bool (fun x => emit (.bit .right x) false)).comp snd).to₂)))
 
-theorem word_primrec : Primrec fun w => word M (Binary.input q w) := by
+theorem frame_primrec : Primrec fun w =>
+    P.input 0 ((plan M).convert (table M) (initial M (Binary.input q w))) := by
   have hh : Primrec fun w : List Bool => w.headD false :=
     (option_getD.comp list_head? (const false)).of_eq fun _ => headD_eq_head?_getD.symm
-  have hp : Primrec fun w => (rules M).payload ((plan M).convert (table M)
+  have hp : Primrec fun w => P.payload ((plan M).convert (table M)
       (initial M (Binary.input q w))) := by
-    apply (Primrec.cond hh ((data_primrec M q true).comp list_tail)
-      ((data_primrec M q false).comp list_tail)).of_eq
+    apply (Primrec.cond hh ((data_primrec M q P true).comp list_tail)
+      ((data_primrec M q P false).comp list_tail)).of_eq
     intro w
-    rw [data_eq]
+    rw [data_eq M q P]
     cases w.headD false <;> rfl
-  exact list_append.comp (const (pairs (rules M).storeWord))
+  exact list_append.comp (const (pairs P.storeWord))
     (list_cons.comp (const false) (Result.queue_primrec.comp (const 2) hp))
+
+theorem word_primrec : Primrec fun w => word M (Binary.input q w) :=
+  frame_primrec M q (rules M).frame
 
 theorem file_primrec : Primrec fun w => fileWord M (Binary.input q w) :=
   (Reduce.append_padding.comp (word_primrec M q)).of_eq fun w => by rw [word_length,exported]
