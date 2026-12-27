@@ -1,0 +1,11 @@
+name = "utms"
+version = "0.1.0"
+defaultTargets = ["UTMs"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.37.0"
+
+[[lean_lib]]
+name = "UTMs"
