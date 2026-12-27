@@ -48,6 +48,22 @@ open UTMs
 #check Binary14.Motion.Example.steps
 #check Binary14.Compact.Example.sizes
 #check Binary14.Compact.Example.two
+#check Binary14.Poly.simulates
+#check Binary14.Poly.halts
+#check Binary14.Poly.universal
+#check Binary14.Poly.linear_input
+#check Binary14.Poly.polynomial
+#check Binary14.Poly.time
+#check Binary14.Poly.input_primrec
+#check Binary14.Poly.read_primrec
+#check Binary14.Poly.readD_primrec
+#check Binary14.Poly.label_count
+#check Binary14.Poly.length_eq
+#check Binary14.Poly.run_correct
+#check Binary14.Poly.packets_correct
+#check Binary14.Poly.Example.by_source
+#check Binary14.Poly.Example.by_packets
+#check Binary14.Poly.Example.self_correct
 #check Binary14.Result.universal
 #check Binary14.Result.functional_universality
 #check Binary14.Result.shared_interpreter
@@ -134,6 +150,22 @@ open UTMs
 #print axioms Binary14.Motion.Example.steps
 #print axioms Binary14.Compact.Example.sizes
 #print axioms Binary14.Compact.Example.two
+#print axioms Binary14.Poly.simulates
+#print axioms Binary14.Poly.halts
+#print axioms Binary14.Poly.universal
+#print axioms Binary14.Poly.linear_input
+#print axioms Binary14.Poly.polynomial
+#print axioms Binary14.Poly.time
+#print axioms Binary14.Poly.input_primrec
+#print axioms Binary14.Poly.read_primrec
+#print axioms Binary14.Poly.readD_primrec
+#print axioms Binary14.Poly.label_count
+#print axioms Binary14.Poly.length_eq
+#print axioms Binary14.Poly.run_correct
+#print axioms Binary14.Poly.packets_correct
+#print axioms Binary14.Poly.Example.by_source
+#print axioms Binary14.Poly.Example.by_packets
+#print axioms Binary14.Poly.Example.self_correct
 #print axioms Binary14.Result.universal
 #print axioms Binary14.Result.functional_universality
 #print axioms Binary14.Result.shared_interpreter
