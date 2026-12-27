@@ -1,7 +1,6 @@
 module
 
 public import UTMs.Binary14.Observe.Boundary
-public import UTMs.Binary14.Observe.Entry
 
 /-!
 # A readable simulation with positive progress
@@ -17,40 +16,23 @@ namespace UTMs.Binary14.Observe
 
 open List State Result Counter StateTransition
 
-section Timing
-
-variable {α : Type} [DecidableEq α] {T : Table α}
-    {n m : ℕ} {a b : Counter.Cfg α} {s t : Config}
-
-theorem position (h : T.Timed n a s) :
-    s.state = L ∧ s.tape.read = false ∧
-    (pairs (Encoding.program T)).length + 1 ≤ s.tape.left.length ∧
-    (s.tape.right.takeWhile id).length = T.cells*n + 2 := by
-  obtain ⟨_, u, v, t, _, _, rfl⟩ := h
-  refine ⟨rfl, rfl, ?_, gap_ones _ _⟩
-  change (pairs (Encoding.program T)).length + 1 ≤
-    ((pairs (replicate t false ++ Encoding.program T)).reverse ++ [false]).length
-  rw [length_append, length_reverse, pairs_append, length_append]
-  simp only [length_cons, length_nil]; omega
-
-theorem different (hs : T.Timed n a s) (ht : T.Timed m b t) (hn : n < m) : s ≠ t := by
-  have hp : 0 < T.cells :=
-    Nat.mul_pos (Nat.mul_pos (Nat.two_pow_pos _) (by decide)) T.period_pos
-  have hlt := Nat.mul_lt_mul_of_pos_left hn hp
-  intro he
-  have h₁ := (position hs).2.2.2
-  rw [he, (position ht).2.2.2] at h₁
-  omega
-
-theorem from_start (ht : T.Timed m b t) (hq : a.pos < 18) (hn : n < m)
-    (hr : Reaches step (Encoding.start T n a) t) :
-    Reaches₁ step (Binary.input L (Encoding.word T n a)) t := by
-  obtain ⟨hs, hz, hl, _⟩ := position ht
+/-- The two starts agree on every positive event count. -/
+theorem first_event {α : Type} [DecidableEq α] (T : Table α) (m : ℕ) (a : Counter.Cfg α)
+    {k : ℕ} (hk : 0 < k) :
+    Watch.watch k (Binary.input L (Encoding.word T m a)) =
+      Watch.watch k (Encoding.start T m a) := by
+  let r := queue (T.cells*m + 2) (Encoding.payload T a)
   have hu : Encoding.program T ≠ [] :=
     packed_ne_nil (Words.program_size T.program_cost)
-  exact from_left _ _ hu hs hz hl (different (Encoding.timed T n a hq) ht hn) hr
-
-end Timing
+  have h₁ : Reaches Watch.quiet (Binary.input L (Encoding.word T m a))
+      (back L [false] (pairs (Encoding.program T) ++ false :: r)) := by
+    obtain ⟨_, _, he⟩ := exists_cons_of_ne_nil hu
+    rw [Encoding.word, he]
+    exact .single rfl
+  have h₂ : Reaches Watch.quiet (Encoding.start T m a)
+      (back L [false] (pairs (Encoding.program T) ++ false :: r)) :=
+    (enter_program_quiet (Encoding.program T) [false] r hu).to_reflTransGen
+  exact (Watch.advance h₁ hk).trans (Watch.advance h₂ hk).symm
 
 variable {Q : Type} [DecidableEq Q] {M : Binary.Machine Q}
     {c d : Binary.Config Q} {s : Config}
@@ -61,16 +43,17 @@ theorem Boundary.next (h : Boundary M c s) (hs : M.step c = some d) :
   | @start es h₀ n =>
     obtain ⟨ys, hy, _, hr⟩ := simulate_one M h₀ hs
     have hu := Encoding.timed (target M) n (state c.tape.read es) (Expansion.phase_lt _)
-    obtain ⟨t, ht, h₁⟩ := hu.advance_many hr
     have := size_bound h₀
-    exact ⟨t, .work hy ht, from_start ht (Expansion.phase_lt _) (by omega) h₁⟩
+    obtain ⟨t, ht, h₁⟩ := hu.span_many (by omega) hr
+    refine ⟨t, .work hy ht, Watch.Span.forget (n := 3472*es.length * 2^Words.depth (target M).costExp)
+      (u := suffix t) ?_⟩
+    rw [Watch.Span, first_event _ _ _ h₁.1]
+    exact h₁
   | work h₀ hu =>
     obtain ⟨ys, hy, _, hr⟩ := simulate_one M h₀ hs
-    obtain ⟨t, ht, h₁⟩ := hu.advance_many hr
     have := size_bound h₀
-    refine ⟨t, .work hy ht, ?_⟩
-    exact Relation.reflTransGen_iff_eq_or_transGen.mp h₁ |>.resolve_left
-      (different hu ht (by omega)).symm
+    obtain ⟨t, ht, h₁⟩ := hu.span_many (by omega) hr
+    exact ⟨t, .work hy ht, h₁.forget⟩
 
 theorem Boundary.halts_iff (h : Boundary M c s) :
     Halts step s ↔ Halts M.step c := by

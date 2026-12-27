@@ -54,9 +54,9 @@ theorem Timed.halts_iff {n : ℕ} {c : Counter.Cfg α} {s : Config} (h : T.Timed
     (a := ⟨T.program, u ++ v⟩) ⟨T.program_cost, t, T.cells*n, rfl⟩).trans
     (T.simulate.halts_iff r)
 
-theorem Timed.advance_one {n : ℕ} {c d : Counter.Cfg α} {s : Config}
+theorem Timed.span_one {n : ℕ} {c d : Counter.Cfg α} {s : Config}
     (h : T.Timed n c s) (hs : T.tick c = some d) :
-    ∃ s', T.Timed (n+1) d s' ∧ Reaches step s s' := by
+    ∃ s', T.Timed (n+1) d s' ∧ Watch.Span (2^depth T.costExp) s s' (suffix s') := by
   rcases c with ⟨q, xs⟩
   obtain ⟨hq, u, v, t, hu, hv, rfl⟩ := h
   change T.Packed xs u at hu
@@ -66,23 +66,43 @@ theorem Timed.advance_one {n : ℕ} {c d : Counter.Cfg α} {s : Config}
     cases hs
     obtain ⟨w, e, hw, he, hout⟩ := T.packed_of_samples
       (T.output_length x q hv) (fun _ ht _ hi => T.output_at x hv hq ht hi)
-    obtain ⟨t', hr⟩ := read_cycle (T.read_packet hp) T.program_cost t (T.cells*n) (rest ++ v)
+    obtain ⟨t', hr⟩ := cycle_span (T.read_packet hp) T.program_cost t (T.cells*n) (rest ++ v)
+      (length_pos_iff.mp (by rw [hp.1]; exact T.period_pos))
     rw [append_assoc rest, hout, ← append_assoc rest, hp.1] at hr
     rw [append_assoc p]
     exact ⟨_, ⟨advance_lt _ _, _, _, t', hrest.append hw, he, by rw [Nat.mul_succ]; rfl⟩, hr⟩
 
-theorem Timed.advance_many {n k : ℕ} {c d : Counter.Cfg α} {s : Config}
-    (h : T.Timed n c s) (hr : runFor T.tick k c = some d) :
-    ∃ s', T.Timed (n+k) d s' ∧ Reaches step s s' := by
+theorem Timed.advance_one {n : ℕ} {c d : Counter.Cfg α} {s : Config}
+    (h : T.Timed n c s) (hs : T.tick c = some d) :
+    ∃ s', T.Timed (n+1) d s' ∧ Reaches step s s' := by
+  obtain ⟨s', h', hr⟩ := h.span_one hs
+  exact ⟨s', h', hr.forget.to_reflTransGen⟩
+
+theorem Timed.span_many {n k : ℕ} {c d : Counter.Cfg α} {s : Config}
+    (h : T.Timed n c s) (hk : 0 < k) (hr : runFor T.tick k c = some d) :
+    ∃ s', T.Timed (n+k) d s' ∧ Watch.Span (k * 2^depth T.costExp) s s' (suffix s') := by
   induction k generalizing n c s with
-  | zero => cases hr; exact ⟨s, h, .refl⟩
+  | zero => omega
   | succ k ih =>
     rw [runFor] at hr
     obtain ⟨u, hu, hv⟩ := Option.bind_eq_some_iff.mp hr
-    obtain ⟨s', h', hs⟩ := h.advance_one hu
-    obtain ⟨s'', h'', hs'⟩ := ih h' hv
-    rw [show n+(k+1) = n+1+k by omega]
+    obtain ⟨s', h', hs⟩ := h.span_one hu
+    by_cases hz : k = 0
+    · subst k
+      cases hv
+      rw [Nat.one_mul]
+      exact ⟨s', h', hs⟩
+    obtain ⟨s'', h'', hs'⟩ := ih h' (by omega) hv
+    rw [show n+(k+1) = n+1+k by omega, Nat.succ_mul, Nat.add_comm (_ * _)]
     exact ⟨_, h'', hs.trans hs'⟩
+
+theorem Timed.advance_many {n k : ℕ} {c d : Counter.Cfg α} {s : Config}
+    (h : T.Timed n c s) (hr : runFor T.tick k c = some d) :
+    ∃ s', T.Timed (n+k) d s' ∧ Reaches step s s' := by
+  by_cases hk : k = 0
+  · subst k; cases hr; exact ⟨s, h, .refl⟩
+  obtain ⟨s', h', hs⟩ := h.span_many (by omega) hr
+  exact ⟨s', h', hs.forget.to_reflTransGen⟩
 
 theorem Timed.end_clock {n : ℕ} {s : Config} (h : T.Timed n ⟨17, []⟩ s) :
     ∃ c ∈ eval step s, clock c.tape = n := by

@@ -26,14 +26,11 @@ theorem chunks {p : Program} {u v : Word} {n : ℕ} (h : Reads p u v) (hp : pric
     rw [commands, flatMap_cons, data_cons, data_append]
     exact (site_chunk b w (by omega)).append (ih (by omega))
 
-theorem sweep {p r : Program} {u v : Word} {z : ℕ} (h : Reads p u v)
-    (hp : price (p ++ r) = 2^z) (t g : ℕ) (xs : Word) :
-    ∃ t', Reaches step (layout z t g (p ++ r) (u ++ xs))
-      (layout z t' (g + (half z * 2)*u.length) (r ++ p) (xs ++ v)) := by
-  by_cases hu : u = []
-  · subst u; cases h
-    simp only [nil_append, append_nil, length_nil, Nat.mul_zero, Nat.add_zero]
-    exact ⟨_, .refl⟩
+theorem sweep_span {p r : Program} {u v : Word} {z : ℕ} (h : Reads p u v)
+    (hp : price (p ++ r) = 2^z) (t g : ℕ) (xs : Word) (hu : u ≠ []) :
+    ∃ t', Watch.Span (commands (half z) p).length (layout z t g (p ++ r) (u ++ xs))
+      (layout z t' (g + (half z * 2)*u.length) (r ++ p) (xs ++ v))
+      (data (half z) (xs ++ v) ++ [false]) := by
   have hw := program_size hp
   have hlt : price p < half z := by
     rw [price_append] at hp
@@ -47,10 +44,42 @@ theorem sweep {p r : Program} {u v : Word} {z : ℕ} (h : Reads p u v)
   have hv := valid_data (half z) (u ++ xs)
   rw [data_append] at hv
   rw [commands, flatMap_append] at hw
-  have hs := (chunks h hlt).run (commands (half z) r) (data (half z) xs) hw hv t g hn
+  have hs := (chunks h hlt).run_span (commands (half z) r) (data (half z) xs) hw hv t g hn
   rw [data_length] at hs
   refine ⟨t + (commands (half z) p).length, ?_⟩
-  simpa only [layout, commands, flatMap_append, data_append] using! hs.to_reflTransGen
+  simpa only [layout, commands, flatMap_append, data_append] using! hs
+
+theorem sweep {p r : Program} {u v : Word} {z : ℕ} (h : Reads p u v)
+    (hp : price (p ++ r) = 2^z) (t g : ℕ) (xs : Word) :
+    ∃ t', Reaches step (layout z t g (p ++ r) (u ++ xs))
+      (layout z t' (g + (half z * 2)*u.length) (r ++ p) (xs ++ v)) := by
+  by_cases hu : u = []
+  · subst u; cases h
+    simp only [nil_append, append_nil, length_nil, Nat.mul_zero, Nat.add_zero]
+    exact ⟨_, .refl⟩
+  obtain ⟨t', h'⟩ := sweep_span h hp t g xs hu
+  exact ⟨t', h'.forget.to_reflTransGen⟩
+
+/-- Queue data and its trailing blank at a delimiter. -/
+def suffix (s : Config) := (s.tape.right.dropWhile id).tail
+
+theorem suffix_queue (g : ℕ) (u : Word) :
+    ((queue g u).dropWhile id).tail = u ++ [false] := by
+  induction g with
+  | zero => rfl
+  | succ g ih => rw [queue_succ, dropWhile_cons_of_pos rfl, ih]
+
+theorem suffix_layout (z t g : ℕ) (p : Program) (xs : Word) :
+    suffix (layout z t g p xs) = data (half z) xs ++ [false] :=
+  suffix_queue _ _
+
+theorem cycle_span {p : Program} {u v : Word} {z : ℕ} (h : Reads p u v)
+    (hp : price p = 2^z) (t g : ℕ) (xs : Word) (hu : u ≠ []) :
+    ∃ t', Watch.Span (2^depth z) (layout z t g p (u ++ xs))
+      (layout z t' (g + (half z * 2)*u.length) p (xs ++ v))
+      (suffix (layout z t' (g + (half z * 2)*u.length) p (xs ++ v))) := by
+  simpa only [append_nil, nil_append, suffix_layout, program_size hp] using
+    sweep_span h (r := []) (by simpa using hp : price (p ++ []) = 2^z) t g xs hu
 
 theorem read_cycle {p : Program} {u v : Word} {z : ℕ} (h : Reads p u v)
     (hp : price p = 2^z) (t g : ℕ) (xs : Word) :
