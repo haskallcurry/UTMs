@@ -50,6 +50,16 @@ open UTMs
 #check Binary14.Fixed.Example.least
 #check Binary14.Fixed.Example.seven
 #check Binary14.Fixed.Example.padded
+#check Binary14.Observe.padded
+#check Binary14.Observe.unpadded
+#check Binary14.Observe.tally_output
+#check Binary14.Fixed.tally_output
+#check Binary14.Fixed.counter_universal
+#check Binary14.Fixed.counter_interpreter
+#check Binary14.Fixed.run_correct
+#check Binary14.Fixed.wrapped_output
+#check Binary14.Fixed.wrapped_diverges
+#check Binary14.Result.run_correct
 #check Binary14.Result.Example.thirteen
 #check Grill13.universal
 #check Grill13.fixed_program_complete
@@ -95,6 +105,16 @@ open UTMs
 #print axioms Binary14.Fixed.Example.least
 #print axioms Binary14.Fixed.Example.seven
 #print axioms Binary14.Fixed.Example.padded
+#print axioms Binary14.Observe.padded
+#print axioms Binary14.Observe.unpadded
+#print axioms Binary14.Observe.tally_output
+#print axioms Binary14.Fixed.tally_output
+#print axioms Binary14.Fixed.counter_universal
+#print axioms Binary14.Fixed.counter_interpreter
+#print axioms Binary14.Fixed.run_correct
+#print axioms Binary14.Fixed.wrapped_output
+#print axioms Binary14.Fixed.wrapped_diverges
+#print axioms Binary14.Result.run_correct
 #print axioms Binary14.Result.Example.thirteen
 #print axioms Binary14.Example.sample_steps
 #print axioms Grill13.universal
