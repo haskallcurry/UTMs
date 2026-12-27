@@ -17,7 +17,7 @@ namespace UTMs.Binary.Realizable
 
 open Turing PartrecToTM2 Primrec
 
-private theorem trNat_pos (n : ℕ) (hn : n ≠ 0) :
+theorem trNat_pos (n : ℕ) (hn : n ≠ 0) :
     trNat n = (if n % 2 = 0 then Γ'.bit0 else Γ'.bit1) :: trNat (n/2) := by
   obtain ⟨x, rfl⟩ : ∃ x : PosNum, n = (x : ℕ) := by
     have h := (Num.to_of_nat n).symm
@@ -38,7 +38,7 @@ private theorem trNat_pos (n : ℕ) (hn : n ≠ 0) :
 
 noncomputable local instance : Primcodable Γ' := Primcodable.ofEquiv _ (Fintype.equivFin Γ')
 
-private theorem trNat_primrec : Primrec trNat := by
+theorem trNat_primrec : Primrec trNat := by
   let recArg (n : ℕ) := if n = 0 then [] else [n/2]
   let build (n : ℕ) (prev : List (List Γ')) :=
     some (if n = 0 then [] else
