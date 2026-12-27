@@ -1,5 +1,53 @@
 # Universal Turing machines in Lean
 
+## A fourteen-state, two-symbol universal Turing machine
+
+**A fixed machine with 14 working states and two symbols simulates every finite binary Turing machine with respect to halting.** It uses one two-way tape with a finite input and zero everywhere else. Start in state L on the leftmost 1. Each of the 27 defined instructions writes one bit and moves one cell. The machine halts exactly when C reads 0.
+
+The [Lean proof](UTMs/Binary14/Input.lean) gives a compiler and an unbounded equivalence for every source machine `M` and every finite starting configuration `c`.
+
+```lean
+theorem universal_input (M : Binary.Machine Q) (c : Binary.Config Q) :
+    Halts machine.step (Binary.input .L (inputWord M c)) ↔ Halts M.step c
+```
+
+The only variable input needed is the **number of copies of one fixed block**. There exist fixed binary strings $u,v,w$ such that the set of $n$ for which the machine halts on $uv^nw$ is recursively enumerable complete. The [proof](UTMs/Binary14/Repetition.lean) gives primitive recursive reductions from every recursively enumerable predicate.
+
+### Machine
+
+Read an entry as write, move, next state. For instance, `0RJ` writes 0, moves right and enters J. The [Lean definition](UTMs/Binary14/Machine.lean) includes proofs of the dimensions and the unique halt condition.
+
+| State | 0 | 1 |
+|:---:|:---:|:---:|
+| A | 0RB | 1RA |
+| B | 0RJ | 1RA |
+| C | halt | 1LL |
+| D | 1RF | 1RD |
+| F | 0RC | 0LC |
+| I | 0RJ | 1RI |
+| J | 1LD | 1RI |
+| L | 0LM | 1LL |
+| M | 1LY | 1LL |
+| U | 0RA | 1RV |
+| V | 0RU | 1RW |
+| W | 0RD | 1RX |
+| X | 1RW | 0RU |
+| Y | 0RU | 1RF |
+
+The [search](docs/Binary14.md#6-reproducing-the-search) also found two interchangeable choices for F reading 1. Replace `0LC` by `0LL` or `0LM`. Lean [proves](UTMs/Binary14/Variants.lean) that all three machines have identical tapes and head positions after every step from L and halt at the same time.
+
+**Try it.** Start on the first bit of `1010111010101011011010` in state L. The machine makes 429 transitions and stops in C on a zero. Lean [checks the exact count](UTMs/Binary14/Example.lean). This small program exercises both ways to append to the queue.
+
+### How it works
+
+The program cycles through integers $k$. Each integer consumes a bit from a queue. On a 0 it appends $1^k$, and on a 1 it appends $(01)^k$. The difference in output lengths shifts where the next bits land. The compiler uses these shifts to select entries of a lookup table and simulate the two children of each Genera Tag production.
+
+* The [construction and proof guide](docs/Binary14.md) follows the tape sweeps, the cyclic program, the 18-position counter and the stopping mechanism.
+* [`Binary14.simulates` and `Binary14.universal`](UTMs/Binary14/Universal.lean) relate the source to the fixed transition table at source step boundaries. Each continuing step takes a finite positive number of target transitions. A source halt permits finite cleanup.
+* The [fixed-program theorem](UTMs/Binary14/Completeness.lean) and [input theorem](UTMs/Binary14/Input.lean) prove RE-completeness both with a fixed program and under the leftmost input convention.
+
+The general construction is expensive. Even for a one-state source, the program alone occupies $2^{91}$ cells by the [size calculation](UTMs/Binary14/Size.lean). The 429-step example uses the queue interpreter directly.
+
 ## A two-state, thirteen-symbol universal Turing machine
 
 Lean verifies that this **two-state, thirteen-symbol Turing machine** simulates every finite-state binary Turing machine with respect to halting. It uses a single tape, blank in both directions outside a finite input, and halts by executing a designated instruction.
@@ -17,7 +65,7 @@ The source supplies a finite enumeration of its states, decidable state equality
 
 The [fixed-program theorem](UTMs/Grill13/Completeness.lean) strengthens the result. There exists a single program for which varying just the finite binary queue gives a recursively enumerable complete halting set. For every recursively enumerable predicate, Lean proves the existence of a primitive recursive input translation. The proof uses [Mathlib’s translations from partial recursive functions](UTMs/Computability/Partrec.lean) and establishes [primitive recursiveness of the queue encoder](UTMs/Computability/Queue.lean). The executable compiler above takes an explicit binary machine. The fixed-program theorem is existential.
 
-## Machine
+### Machine
 
 An entry gives the symbol to write, the direction to move and the next state. `H` halts after the write and move. Start in state 1 scanning the first `>` of `PP W > Q e`, where spaces are for readability, `W` is the encoded program and `Q` is the queue.
 
@@ -37,9 +85,9 @@ An entry gives the symbol to write, the direction to move and the next state. `H
 | `e` | `oL0` | `eLH` |
 | `o` | `eL1` | `AR1` |
 
-For example, the Grill Tag program `[1, 0]` on queue `1` starts on `PPppPpPPpP>Ie`. Lean [checks the exact run length of 2,488 transitions](UTMs/Grill13/Example.lean). The construction concerns two working states and thirteen tape symbols. The reversed dimensions are a separate question.
+For example, the Grill Tag program `[1, 0]` on queue `1` starts on `PPppPpPPpP>Ie`. Lean [checks the exact run length of 2,488 transitions](UTMs/Grill13/Example.lean).
 
-## Proof guide
+### Proof guide
 
 1. [Binary machine to Genera Tag](UTMs/Binary/Compiler.lean). Store the bits on each side of the head as an integer, nearest bit first. Three generations update the stacks, distribute the scanned bit and reset the phase. This uses the [two-stack construction of Cocke and Minsky](https://research.ibm.com/publications/universality-of-tag-systems-with-p-2) and [Genera Tag](https://esolangs.org/wiki/Genera_Tag).
 2. [Genera Tag to Grill Tag](UTMs/Genera/Generation.lean). Each parent produces a pair of blocks. A halt child displaces the remaining blocks by `3a` program slots, so the queue drains. See the [Grill Tag block construction](https://esolangs.org/wiki/Grill_Tag#Computational_class).
@@ -53,9 +101,15 @@ The project pins Lean and Mathlib to v4.37.0. With [Elan](https://github.com/lea
 
 ```sh
 lake exe cache get
-lake build
+lake --wfail build
 ```
 
-To export the project and replay the proof with the bundled independent checkers, run `lake check --paranoid` on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
+Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
-The transition table and interpreter adapt [ais523’s 2023 answer](https://codegolf.stackexchange.com/a/265539) with a shared blank, a growing left boundary and an explicit right end marker. The adapted material is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+For additional finite tests of the binary machine, run `python3 tools/check_binary14.py`. The script reads the table from the proof guide and simulates short programs on an otherwise blank tape. It also checks the higher-level constructions separately.
+
+## Credits
+
+The fourteen-state machine adapts the prefix-XOR reader and queue sweeps in the supplied notes *Four binary Grill Tag walkers* (`grill_walkers.md`). It has a new bit queue rule and compiler.
+
+The two-state machine adapts [ais523’s 2023 answer](https://codegolf.stackexchange.com/a/265539) with a shared blank, a growing left boundary and an explicit right end marker. The adapted material from both sources is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
