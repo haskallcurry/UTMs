@@ -20,6 +20,10 @@ open UTMs
 #check Binary14.Result.shared_interpreter
 #check Binary14.Result.Repeat.universal
 #check Binary14.Result.one_block_interpreter
+#check Binary14.Observe.full_trace
+#check Binary14.Observe.read_independent
+#check Binary14.Observe.read_primrec
+#check Binary14.Observe.repeated_trace
 #check Binary14.Result.Example.thirteen
 #check Grill13.universal
 #check Grill13.fixed_program_complete
@@ -35,6 +39,10 @@ open UTMs
 #print axioms Binary14.Result.shared_interpreter
 #print axioms Binary14.Result.Repeat.universal
 #print axioms Binary14.Result.one_block_interpreter
+#print axioms Binary14.Observe.full_trace
+#print axioms Binary14.Observe.read_independent
+#print axioms Binary14.Observe.read_primrec
+#print axioms Binary14.Observe.repeated_trace
 #print axioms Binary14.Result.Example.thirteen
 #print axioms Binary14.Example.sample_steps
 #print axioms Grill13.universal
