@@ -15,6 +15,8 @@ theorem universal (M : Binary.Machine Q) (c : Binary.Config Q) :
 
 The source supplies a finite enumeration of its states, decidable state equality and a partial transition table. The starting head position, state and tape are arbitrary. The compiler is a total Lean definition. Its program depends only on the source machine. The input determines the initial queue.
 
+The [fixed-program theorem](UTMs/Grill13/Completeness.lean) strengthens the result. There exists a single program for which varying just the finite binary queue gives a recursively enumerable complete halting set. For every recursively enumerable predicate, Lean proves the existence of a primitive recursive input translation. The proof uses [Mathlib’s translations from partial recursive functions](UTMs/Computability/Partrec.lean) and establishes [primitive recursiveness of the queue encoder](UTMs/Computability/Queue.lean). The executable compiler above takes an explicit binary machine. The fixed-program theorem is existential.
+
 ## Machine
 
 An entry gives the symbol to write, the direction to move and the next state. `H` halts after the write and move. Start in state 1 scanning the first `>` of `PP W > Q e`, where spaces are for readability, `W` is the encoded program and `Q` is the queue.
@@ -53,5 +55,7 @@ The project pins Lean and Mathlib to v4.37.0. With [Elan](https://github.com/lea
 lake exe cache get
 lake build
 ```
+
+To export the project and replay the proof with the bundled independent checkers, run `lake check --paranoid` on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
 The transition table and interpreter adapt [ais523’s 2023 answer](https://codegolf.stackexchange.com/a/265539) with a shared blank, a growing left boundary and an explicit right end marker. The adapted material is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
