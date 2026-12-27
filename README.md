@@ -1,12 +1,19 @@
 # Universal Turing machines in Lean
 
-## Preliminary announcement
+## A two-state, thirteen-symbol universal Turing machine
 
-Our first construction is a **two-state, thirteen-symbol Turing machine** intended to simulate every finite-state binary Turing machine. It uses a single tape, blank in both directions outside a finite input, and halts by executing a designated instruction.
+Lean verifies that this **two-state, thirteen-symbol Turing machine** simulates every finite-state binary Turing machine with respect to halting. It uses a single tape, blank in both directions outside a finite input, and halts by executing a designated instruction.
 
 The construction saves one symbol in [ais523’s Grill Tag interpreter](https://codegolf.stackexchange.com/a/265539). The key observation is that the head reaches fresh tape in different states at the two ends. On the left it reaches a blank in state 0 and grows a reflector. On the right it reaches a blank in state 1 and extends the queue. Both operations can use the same blank, `q`.
 
-**Proof status.** Lean checks the [transition table, dimensions and unique halting instruction](UTMs/Grill13/Machine.lean). The [interpreter theorem](UTMs/Grill13/Interpreter.lean) proves halting equivalence with every nonempty Grill Tag program on every finite queue. The compilation of binary machines to Grill Tag is in progress. The target theorem says that a binary machine halts on a given finite input if and only if this fixed machine halts on the compiled input.
+The [main theorem](UTMs/Grill13/Universal.lean) is `UTMs.Grill13.universal`.
+
+```lean
+theorem universal (M : Binary.Machine Q) (c : Binary.Config Q) :
+    Halts machine.step (compile M c) ↔ Halts M.step c
+```
+
+The source supplies a finite enumeration of its states, decidable state equality and a partial transition table. The starting head position, state and tape are arbitrary. The compiler is a total Lean definition. Its program depends only on the source machine. The input determines the initial queue.
 
 ## Machine
 
@@ -30,11 +37,13 @@ An entry gives the symbol to write, the direction to move and the next state. `H
 
 For example, the Grill Tag program `[1, 0]` on queue `1` starts on `PPppPpPPpP>Ie`. Lean [checks the exact run length of 2,488 transitions](UTMs/Grill13/Example.lean). The construction concerns two working states and thirteen tape symbols. The reversed dimensions are a separate question.
 
-## Proof plan
+## Proof guide
 
-1. Encode the parts of a binary tape on either side of the head as two integers. Simulate a step in three [Genera Tag](https://esolangs.org/wiki/Genera_Tag) generations.
-2. Use [Grill Tag](https://esolangs.org/wiki/Grill_Tag#Computational_class) blocks to encode the generations. A designated halt symbol changes the alignment so the queue drains.
-3. Prove directly from the table that the machine executes a cyclic Grill Tag program. Each simulated step must take a finite, positive number of transitions to preserve both halting and divergence.
+1. [Binary machine to Genera Tag](UTMs/Binary/Compiler.lean). Store the bits on each side of the head as an integer, nearest bit first. Three generations update the stacks, distribute the scanned bit and reset the phase. This uses the [two-stack construction of Cocke and Minsky](https://research.ibm.com/publications/universality-of-tag-systems-with-p-2) and [Genera Tag](https://esolangs.org/wiki/Genera_Tag).
+2. [Genera Tag to Grill Tag](UTMs/Genera/Generation.lean). Each parent produces a pair of blocks. A halt child displaces the remaining blocks by `3a` program slots, so the queue drains. See the [Grill Tag block construction](https://esolangs.org/wiki/Grill_Tag#Computational_class).
+3. [Grill Tag to the fixed machine](UTMs/Grill13/Interpreter.lean). The proof checks the [program encoder](UTMs/Grill13/Encoder.lean), [left boundary and program sweeps](UTMs/Grill13/Program.lean) and [queue operations](UTMs/Grill13/Queue.lean) against the [transition table](UTMs/Grill13/Machine.lean). It covers every nonempty cyclic program and finite queue.
+
+[Each simulation](UTMs/Simulation.lean) takes a finite, positive number of target steps per continuing source step and permits finite cleanup on halt. The proofs use Mathlib’s `StateTransition.eval` without any time bound.
 
 ## Build
 
