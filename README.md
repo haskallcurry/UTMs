@@ -17,6 +17,8 @@ The [output compiler](UTMs/Binary14/Result/Universal.lean) works for any finite 
 
 The [one-block theorem](UTMs/Binary14/Result/OneBlock.lean) goes further. **Only the number of copies of a fixed block needs to change**, even when both the program and the argument change. There exist fixed binary strings $u,v,w$ and primitive recursive maps $N,D$ such that all three machines on $uv^{N(i,n)}w$ compute program $i$ on argument $n$, with answer $D(G)$ for the measured run length $G$. Halting on $uv^kw$ is recursively enumerable complete as a predicate of $k$.
 
+**Every simulated step is observable**, including on infinite runs. Count how often D reads 0. At [specified counts](docs/Binary14Trace.md), the tape gives the source state, scanned bit and both sides of its tape. The [Lean proof](UTMs/Binary14/Observe/Explicit.lean) shows that the decoder needs only the enumeration of the source states.
+
 ### Machine
 
 Read an entry as write, move, next state. For instance, `0RJ` writes 0, moves right and enters J. The [Lean definition](UTMs/Binary14/Machine.lean) includes proofs of the dimensions and the unique halt condition.
@@ -41,6 +43,8 @@ Read an entry as write, move, next state. For instance, `0RJ` writes 0, moves ri
 The [search](docs/Binary14.md#6-reproducing-the-search) also found two interchangeable choices for F reading 1. Replace `0LC` by `0LL` or `0LM`. Lean [proves](UTMs/Binary14/Variants.lean) that all three machines have identical tapes and head positions after every step from L and halt at the same time. They [compute the same functions](UTMs/Binary14/Result/Partrec.lean) with the same input and output conventions.
 
 **Try it.** Start on the first bit of `1010111010101011011010` in state L. The machine makes 429 transitions and stops in C on a zero. Lean [checks the exact count](UTMs/Binary14/Example.lean). This small program exercises both ways to append to the queue.
+
+An even shorter input, `111010110110011`, visits **every entry of the table**. All three variants execute 640 transitions before the halt. Lean [checks a visit time for every state and bit](UTMs/Binary14/Coverage.lean).
 
 ### How it works
 

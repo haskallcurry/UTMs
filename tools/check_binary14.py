@@ -63,12 +63,23 @@ def tape(program, gap, data):
     return {p for p, b in enumerate(s, -len(pairs)) if b == '1'}
 
 
-def sweep(t, x=0):
+def sweep(t, x=0, after_pop=None, trace=None):
     """Return elapsed transitions and, on halt, the observed run length."""
     q = 'L'
+    events = 0
     for steps in range(50 * (len(t) + 10)):
+        if q == 'D' and x not in t:
+            events += 1
+            if trace is not None:
+                trace.append(steps + 1)
+            if after_pop is not None:
+                # The next head position is x+1, on the bit being removed.
+                assert {i-x-2 for i in t if i >= x+2} == {
+                    i for i, b in enumerate(after_pop) if b == '1'
+                }
         a = TABLE[q][x in t]
         if a == 'halt':
+            assert events == 1
             assert q == 'C' and x not in t and x - 1 not in t
             length = 0
             while x - 2 - length in t:
@@ -78,6 +89,7 @@ def sweep(t, x=0):
         (t.add if b == '1' else t.discard)(x)
         x += 1 if d == 'R' else -1
         if q == 'L' and x == 0:
+            assert events == 1
             return steps + 1, None
     raise AssertionError('sweep timed out')
 
@@ -95,7 +107,7 @@ def table_case(runs, data, rounds=16):
             prog = integrate(prog)
             assert op == cmds[j % len(cmds)] == prog[-1]
             j += 1
-            dt, result = sweep(state)
+            dt, result = sweep(state, after_pop=expected if op == '1' else None)
             steps += dt
             if not data:
                 assert result == gap + 1 and op == '1'
@@ -119,8 +131,12 @@ def check_example():
     state = {i for i, b in enumerate(word, -2*len(prog)) if b == '1'}
     assert state == tape(prog, gap, data)
     steps = 0
+    times = []
     for j, data in enumerate(['101', '01', '011', '11', '1', '', None]):
-        elapsed, result = sweep(state, -2*len(prog) if j == 0 else 0)
+        event = []
+        elapsed, result = sweep(state, -2*len(prog) if j == 0 else 0,
+                                after_pop=data if j not in (0, 2) else None, trace=event)
+        times.append(steps + event[0])
         steps += elapsed
         if data is None:
             assert result == gap + 1 == 7
@@ -130,7 +146,43 @@ def check_example():
             gap += int(prog[-1])
             assert state == tape(prog, gap, data)
     assert steps == 429
+    guide = (ROOT / 'docs/Binary14Trace.md').read_text()
+    assert times == [int(n) for n in re.findall(r'^\| \d+ \| (\d+) \|', guide, re.M)]
     print(f'Example   {steps} transitions from the leftmost 1 to the halt')
+
+
+def check_coverage():
+    word = '111010110110011'
+    assert word in (ROOT / 'README.md').read_text()
+    assert ''.join('1' + b for b in pack('0111')) + '0110011' == word
+    visits = re.findall(r'^    \| ([A-Z]) => \((\d+), (\d+)\)$',
+                        (ROOT / 'UTMs/Binary14/Coverage.lean').read_text(), re.M)
+    expected = {int(n): (q, b) for q, z, o in visits for b, n in enumerate((z, o))}
+    assert set(expected.values()) == set(product(TABLE, (0, 1)))
+    baseline = []
+    for dest in 'CLM':
+        t = {i for i, b in enumerate(word) if b == '1'}
+        q, x = 'L', 0
+        events = []
+        for i in range(641):
+            if dest == 'C':
+                baseline.append((x, t.copy()))
+            else:
+                assert (x, t) == baseline[i]
+            b = int(x in t)
+            if i in expected:
+                assert (q, b) == expected[i]
+            instruction = '0L' + dest if (q, b) == ('F', 1) else TABLE[q][b]
+            assert (instruction == 'halt') == (i == 640)
+            if i == 640:
+                break
+            if (q, b) == ('D', 0):
+                events.append(i+1)
+            write, direction, q = instruction
+            (t.add if write == '1' else t.discard)(x)
+            x += 1 if direction == 'R' else -1
+        assert events == [24, 66, 107, 152, 208, 269, 330, 399, 475, 556, 639]
+    print('Coverage  all 28 entries and 640 transitions on each of three tables')
 
 
 def check_table():
@@ -334,6 +386,7 @@ if __name__ == '__main__':
         raise RuntimeError('Assertions must be enabled')
     check_sources()
     check_example()
+    check_coverage()
     check_table()
     check_words()
     check_counter()

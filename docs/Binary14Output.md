@@ -136,6 +136,9 @@ the reset restores phase zero, and the stack update exposes the next
 scanned bit. These operations preserve the header at the front even
 when dummy letters separate the meaningful letters.
 
+The exact cost makes it possible to [recover every source configuration](Binary14Trace.md)
+by counting a single instruction of the physical machine.
+
 ## Adding the numerical answer at halt
 
 For a halted source, one [last broadcast](../UTMs/Binary14/Result/SourceStop.lean)
@@ -280,8 +283,8 @@ python3 tools/check_output.py
 The [physical tests](../tools/check_binary14.py) run short programs on the
 actual table and measure the final gap when they halt. The
 [packet tests](../tools/check_output.py) compare direct runs of binary
-source machines with execution of their packet programs until the queue
-empties. They include the 6-to-13 example, with 7,008,397 packet updates.
+source machines with execution of their packet programs at every source
+step and at the final halt. They include the 6-to-13 example, with 7,008,397 packet updates.
 For the longer seven-copy example, run
 `python3 tools/check_output.py --long`. This processes all 504,884,880
 packet updates. The Lean proof depends on neither script.

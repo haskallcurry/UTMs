@@ -49,21 +49,25 @@ def scale(states):
     return 8 * h * H
 
 
-def source(table, left, bit, right, limit):
-    """State 0 starts at position 0. Either stack is nearest bit first."""
+def source_trace(table, left, bit, right, limit):
+    """Track every source cell, then convert to the two stack numbers."""
     tape = {0} if bit else set()
     for side, value in [(-1, left), (1, right)]:
         for i in range(value.bit_length()):
             if value & (1 << i):
                 tape.add(side * (i+1))
-    state = head = steps = 0
-    while (state, int(head in tape)) in table:
+    state = head = 0
+    trace = []
+    while True:
+        l = sum(1 << (head-i-1) for i in tape if i < head)
+        r = sum(1 << (i-head-1) for i in tape if i > head)
+        trace.append((state, l, int(head in tape), r))
+        if (state, int(head in tape)) not in table:
+            return trace
+        assert len(trace) <= limit
         write, direction, state = table[state, int(head in tape)]
         (tape.add if write else tape.discard)(head)
         head += 1 if direction == 'R' else -1
-        steps += 1
-        assert steps <= limit
-    return steps, sum(1 << (i-head) for i in tape if i >= head)
 
 
 # The four fields of a letter are its stage, source state, bit and role.
@@ -155,8 +159,27 @@ def controller(table):
     return step
 
 
+def read_boundary(packets, q, size):
+    """Read the state, tape and scanned bit without any source rules."""
+    assert q in (0, 9)
+    letters = [x[1] for x in packets if x[0] == 0 and x[4] == 0]
+    assert len(letters) == size
+    state = letters[0][1]
+    roles = []
+    for letter in letters:
+        if letter != DUMMY:
+            assert letter[:3] == ('broadcast', state, 0)
+            roles.append(letter[3])
+    left = roles.count('L')
+    right = roles.count('R')
+    assert roles == ['begin'] + ['L']*left + ['R']*right + ['end']
+    return state, left, q//9, right
+
+
 def check(table, states, left, bit, right, repeated=False):
-    steps, answer = source(table, left, bit, right, 5 if repeated else 3)
+    trace = source_trace(table, left, bit, right, 5 if repeated else 3)
+    steps = len(trace) - 1
+    answer = 2*trace[-1][3] + trace[-1][2]
     step = controller(table)
     roles = ['begin'] + ['L']*left + ['R']*right + ['end']
     row = [('broadcast', 0, 0, role) for role in roles]
@@ -166,9 +189,15 @@ def check(table, states, left, bit, right, repeated=False):
     q = 9*bit
     size = initial << (3*steps + 1)
     elapsed = 0
-    # The independent source calculation supplies a time bound and an oracle.
-    # Run until the packet queue actually empties.
-    limit = 857 * size
+    for j, expected in enumerate(trace):
+        while elapsed < 496 * initial * (8**j - 1):
+            q, out = step(q, packets.popleft())
+            packets.extend(out)
+            elapsed += 1
+        assert read_boundary(packets, q, initial * 8**j) == expected
+
+    # Cleanup must end before a further source observation would be due.
+    limit = 496 * initial * (8**(steps + 1) - 1)
     while packets:
         q, out = step(q, packets.popleft())
         packets.extend(out)
