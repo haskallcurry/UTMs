@@ -24,6 +24,8 @@ python3 tools/run_compact14.py example.bin --moves
 
 The [independent runner](tools/run_compact14.py) uses only the exported file, which occupies 115 MiB plus one byte. It batches operations of the binary queue. Lean proves the exact result on all three tables, including the [final run of 129,287,847,941 ones](UTMs/Binary14/Compact/Example.lean) and [118,602,810,486,822,039,202,253 individual head moves](UTMs/Binary14/Motion/Example.lean). To [calculate these measurements](docs/Binary14Motion.md) without writing a file, use `lake exe tape14 --compact ---1LA 1 --moves 1`.
 
+**All twelve tables also support [polynomial-time simulation](docs/Binary14Poly.md).** For a fixed binary source machine the input size is linear in its tape length. This compiler returns the final scanned bit and preserves divergence. The [Lean time bound](UTMs/Binary14/Poly/Bound.lean) counts individual head moves, including cleanup. The one-state program takes 8 GiB. Try `lake exe tape14 --poly 1RA--- 1@01 --run 1` to calculate the result without allocating that tape.
+
 **Only one repetition count needs to change.** Lean [defines three fixed binary strings](UTMs/Binary14/Fixed/Words.lean) $u,v,w$ and [proves](UTMs/Binary14/Fixed/Universal.lean) that all three variants compute every partial recursive function on inputs $uv^kw$. A primitive recursive map takes a program index and argument to $k$. Halting on these inputs is recursively enumerable complete as a predicate of $k$. [Six copies halt and seven run forever](docs/Binary14Fixed.md).
 
 **The answer can also be read by counting transitions.** On the fixed words, count how often D reads 0 through the halt. That count alone [determines the answer](UTMs/Binary14/Fixed/Tally.lean). Try `lake exe tape14 --wrap 11 --run 18` to [calculate both measurements](docs/Binary14Run.md) from 18 simulated steps.
@@ -63,10 +65,11 @@ Download and open the [offline tape explorer](tools/explore_binary14.html) to st
 
 ### How it works
 
-The program cycles through integers $k$. Each integer consumes a bit from a queue. On a 0 it appends $1^k$, and on a 1 it appends $(01)^k$. The difference in output lengths shifts where the next bits land. The compiler uses these shifts to select entries of a lookup table and simulate the two children of each Genera Tag production.
+The program cycles through integers $k$. Each integer consumes a bit from a queue. On a 0 it appends $1^k$, and on a 1 it appends $(01)^k$. The difference in output lengths shifts where the next bits land. The compiler uses these shifts to select entries of a lookup table. The numerical construction simulates the two children of each Genera Tag production. The polynomial-time construction uses parity scans to select and update the nearest bit of a stack.
 
 * The [construction and proof guide](docs/Binary14.md) follows the tape sweeps, the cyclic program, the 18-position counter and the stopping mechanism.
 * The [compact construction](docs/Binary14Compact.md) uses binary addresses, a four-position counter and five passes per generation. Lean [proves](UTMs/Binary14/Compact/Padding.lean) the result for every byte of the exported tape, including the final padding.
+* The [polynomial-time compiler](docs/Binary14Poly.md) uses the same four-position counter. It [simulates the entire source configuration](UTMs/Binary14/Poly/Run.lean) in a row of records. A [self-simulation](UTMs/Binary14/Poly/Example.lean) runs the 640-step example in 459,498,145 packet operations.
 * The [output proof guide](docs/Binary14Output.md) explains how the machine returns a number and connects it to Mathlib's partial recursive functions.
 * The [fixed words](docs/Binary14Fixed.md) use a reflected copy of the machine as the source. The tape reader can inspect them with `lake exe tape14 --fixed 6 header:12`.
 * The [one-block construction](docs/Binary14Output.md#one-variable-block-count) replaces the variable padding and initial gap with a preamble read by the source machine.
@@ -135,7 +138,7 @@ lake --wfail build
 
 Inspect the table, theorem statements and axiom dependencies with `lake env lean tools/Check.lean`. Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
-Run `lake exe tape14 --check` to test the tape reader, fixed input format and compact byte writer. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Run `python3 tools/check_runner.py` to compare bounded runs with a separate simulator and `python3 tools/check_motion14.py` to verify head movement counts. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
+Run `lake exe tape14 --check` to test the tape reader, fixed input format, compact byte writer and decision compiler. Run `python3 tools/check_poly14.py` to compare polynomial-time simulations with an independent packet interpreter. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Run `python3 tools/check_runner.py` to compare bounded runs with a separate simulator and `python3 tools/check_motion14.py` to verify head movement counts. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
 
 ## Credits
 
