@@ -6,7 +6,7 @@ Our first construction is a **two-state, thirteen-symbol Turing machine** intend
 
 The construction saves one symbol in [ais523’s Grill Tag interpreter](https://codegolf.stackexchange.com/a/265539). The key observation is that the head reaches fresh tape in different states at the two ends. On the left it reaches a blank in state 0 and grows a reflector. On the right it reaches a blank in state 1 and extends the queue. Both operations can use the same blank, `q`.
 
-**Proof status.** Lean checks the [transition table, dimensions and unique halting instruction](UTMs/Grill13/Machine.lean). The full universality proof is in progress. The target theorem says that a binary machine halts on a given finite input if and only if this fixed machine halts on the compiled input.
+**Proof status.** Lean checks the [transition table, dimensions and unique halting instruction](UTMs/Grill13/Machine.lean). The [interpreter theorem](UTMs/Grill13/Interpreter.lean) proves halting equivalence with every nonempty Grill Tag program on every finite queue. The compilation of binary machines to Grill Tag is in progress. The target theorem says that a binary machine halts on a given finite input if and only if this fixed machine halts on the compiled input.
 
 ## Machine
 
@@ -28,7 +28,7 @@ An entry gives the symbol to write, the direction to move and the next state. `H
 | `e` | `oL0` | `eLH` |
 | `o` | `eL1` | `AR1` |
 
-For example, the Grill Tag program `[1, 0]` on queue `1` starts on `PPppPpPPpP>Ie`. The construction concerns two working states and thirteen tape symbols. The reversed dimensions are a separate question.
+For example, the Grill Tag program `[1, 0]` on queue `1` starts on `PPppPpPPpP>Ie`. Lean [checks the exact run length of 2,488 transitions](UTMs/Grill13/Example.lean). The construction concerns two working states and thirteen tape symbols. The reversed dimensions are a separate question.
 
 ## Proof plan
 

@@ -31,6 +31,28 @@ theorem halts_of_reaches {a b : α} (h : Reaches f a b) (hb : Halts f b) : Halts
   unfold Halts
   rwa [reaches_eval h]
 
+/-- Execute at most `n` transitions, stopping early on `none`. -/
+def runFor (f : α → Option α) : ℕ → α → Option α
+  | 0, c => some c
+  | n+1, c => (f c).bind (runFor f n)
+
+theorem runFor_add (m n : ℕ) (c : α) :
+    runFor f (m+n) c = (runFor f m c).bind (runFor f n) := by
+  induction m generalizing c with
+  | zero => simp [runFor]
+  | succ m ih => simp [Nat.succ_add, runFor, Option.bind_assoc, ih]
+
+theorem reaches_of_runFor {n : ℕ} {a b : α} (h : runFor f n a = some b) :
+    Reaches f a b := by
+  induction n generalizing a with
+  | zero => cases h; exact .refl
+  | succ n ih =>
+    cases he : f a with
+    | none => simp [runFor, he] at h
+    | some c =>
+      simp only [runFor, he, Option.bind_some] at h
+      exact .head he (ih h)
+
 /-- A forward simulation with strict progress and a possibly delayed halt. -/
 structure Simulates (f : α → Option α) (g : β → Option β) (R : α → β → Prop) : Prop where
   step : ∀ {a b a'}, R a b → f a = some a' → ∃ b', R a' b' ∧ Reaches₁ g b b'
