@@ -21,6 +21,10 @@ def cli(*args):
     return check_output([str(EXE), *map(str, args)], text=True, timeout=30).splitlines()
 
 
+def simulated(n):
+    return '1 simulated step' if n == 1 else f'{n} simulated steps'
+
+
 def run(table, state, tape, head, limit):
     """Use a set of occupied cells with an unbounded blank background."""
     occupied = {i for i, b in enumerate(tape) if b == '1'}
@@ -46,7 +50,7 @@ def measurements(lines, states, size, t, value, padded=False):
     unit = scale(states)
     gap = (18*(packets + (496*size if padded else 0))+17)*unit + 3
     events = (32*packets+17)*unit + 1
-    assert f'Halt after {t} simulated steps' in lines
+    assert f'Halt after {simulated(t)}' in lines
     assert f'Target D0 events  {events}' in lines
     assert f'Target final gap  {gap}' in lines
     return gap, events
@@ -58,7 +62,7 @@ def compact_measurements(lines, n, s, t, value):
     bias = s if s < H else 27*s*156*H
     p = sum(189*s*8**j for j in range(t)) + 75*s*8**t + value
     gap = bias + (156*p+117)*H + 3
-    assert lines == [f'Halt after {t} simulated steps',
+    assert lines == [f'Halt after {simulated(t)}',
                      f'Target D0 events  {(256*p+117)*H+1}',
                      f'Target final gap  {gap}', f'Answer  {value}']
     assert read_answer(gap) == value and cli('--read-compact', gap) == [str(value)]
@@ -82,7 +86,7 @@ def check_source(rng):
     compact = cli('--compact', arg, tape[:head]+'@'+tape[head:], '--run', limit)
     result = run(table, 'A', tape, head, limit)
     if result is None:
-        assert compact == lines and lines[0].startswith(f'Still running after {limit} simulated steps.')
+        assert compact == lines and lines[0].startswith(f'Still running after {simulated(limit)}.')
         return 'limit'
     t, x, occupied = result
     y = sum(1 << (i-x) for i in occupied if i >= x)

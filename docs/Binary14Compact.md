@@ -53,6 +53,11 @@ theorem](../UTMs/Binary14/Compact/Run.lean) connects its prediction to
 the actual transition table. The second command decodes the final run of
 ones, counted leftward starting two cells left of the halted head.
 
+To count [individual head moves](Binary14Motion.md), replace `--run 1`
+with `--moves 1`, or add `--moves` to the Python command. Both report
+118,602,810,486,822,039,202,253 moves. Lean [checks that integer in the
+kernel](../UTMs/Binary14/Motion/Example.lean).
+
 ### Other inputs
 
 A source row lists its actions on 0 and 1 in that order. Each action

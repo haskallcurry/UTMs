@@ -19,10 +19,10 @@ The [output compiler](UTMs/Binary14/Result/Universal.lean) works for any finite 
 
 ```sh
 lake exe tape14 --compact ---1LA 1 --export example.bin
-python3 tools/run_compact14.py example.bin
+python3 tools/run_compact14.py example.bin --moves
 ```
 
-The [independent runner](tools/run_compact14.py) uses only the exported file, which occupies 115 MiB plus one byte. It batches operations of the binary queue. Lean [proves](UTMs/Binary14/Compact/Example.lean) the exact result on all three tables, including the final run of 129,287,847,941 ones. To get the same measurements without writing a file, use `lake exe tape14 --compact ---1LA 1 --run 1`.
+The [independent runner](tools/run_compact14.py) uses only the exported file, which occupies 115 MiB plus one byte. It batches operations of the binary queue. Lean proves the exact result on all three tables, including the [final run of 129,287,847,941 ones](UTMs/Binary14/Compact/Example.lean) and [118,602,810,486,822,039,202,253 individual head moves](UTMs/Binary14/Motion/Example.lean). To [calculate these measurements](docs/Binary14Motion.md) without writing a file, use `lake exe tape14 --compact ---1LA 1 --moves 1`.
 
 **Only one repetition count needs to change.** Lean [defines three fixed binary strings](UTMs/Binary14/Fixed/Words.lean) $u,v,w$ and [proves](UTMs/Binary14/Fixed/Universal.lean) that all three variants compute every partial recursive function on inputs $uv^kw$. A primitive recursive map takes a program index and argument to $k$. Halting on these inputs is recursively enumerable complete as a predicate of $k$. [Six copies halt and seven run forever](docs/Binary14Fixed.md).
 
@@ -133,7 +133,7 @@ lake --wfail build
 
 Inspect the table, theorem statements and axiom dependencies with `lake env lean tools/Check.lean`. Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
-Run `lake exe tape14 --check` to test the tape reader, fixed input format and compact byte writer. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Then run `python3 tools/check_runner.py` to compare its bounded runs with a separate simulator. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
+Run `lake exe tape14 --check` to test the tape reader, fixed input format and compact byte writer. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Run `python3 tools/check_runner.py` to compare bounded runs with a separate simulator and `python3 tools/check_motion14.py` to verify head movement counts. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
 
 ## Credits
 

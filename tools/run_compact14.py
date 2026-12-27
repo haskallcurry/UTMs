@@ -8,6 +8,7 @@ docs/Binary14Compact.md for the batching conditions checked at runtime.
 """
 from argparse import ArgumentParser
 from collections import deque
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 import re
@@ -115,6 +116,41 @@ def pulse(b, k):
     return b'\xaa'*(k//4) if b else b'\xff'*(k//8)
 
 
+@dataclass
+class Writes:
+    """Track ones, zeros, and pairs of a zero followed later by a one."""
+    ones: int = 0
+    zeros: int = 0
+    pairs: int = 0
+
+    def append(self, group):
+        self.pairs += group.pairs + self.zeros*group.ones
+        self.ones += group.ones
+        self.zeros += group.zeros
+
+    def add_run(self, bit, k):
+        # A run of k copies of 01 has 1+2+...+k ordered pairs.
+        self.pairs += self.zeros*k + bit*(k*(k+1)//2)
+        self.ones += k
+        self.zeros += bit*k
+
+    def head_moves(self, period, gap, cells, zeros):
+        """Sum the costs of the outward and return scans, then queue sweeps."""
+        pushes = self.ones
+        pops = cells + self.zeros + self.ones
+        events = pushes + pops + 1
+        scans = events*(4*period+2*(events-1)+7) + 2*pushes - 2*period
+        writing = pushes*(2*(gap+cells)+9) + pushes*(pushes-1) + 2*self.pairs
+        reading = pops*(2*gap+3) + pops*(pops-1) + 2*zeros
+        return scans + writing + reading + gap+pops+2
+
+
+def zero_bits(data):
+    if hasattr(int, 'bit_count'):
+        return len(data)*8-int.from_bytes(data, 'little').bit_count()
+    return sum(data.translate(bytes(8-bin(i).count('1') for i in range(256))))
+
+
 class Period:
     """Keep long runs as branches. Group consecutive short runs.
 
@@ -130,6 +166,7 @@ class Period:
         self.first = self.bits
         mask = bytearray()
         group = bytearray()
+        written = Writes()
         tail = left = 0
         for i, k in runs(raw):
             self.first = min(self.first, i)
@@ -139,12 +176,14 @@ class Period:
             if k >= 2048:
                 assert left == 0 and k % 8 == 0
                 if group:
-                    self.parts.append(bytes(group))
+                    self.parts.append((bytes(group), written))
                     group.clear()
+                    written = Writes()
                 self.parts.append((pos, i%8, k))
                 continue
             mask[pos] |= 1 << (i%8)
             # If b = 0 emit k ones, if b = 1 emit k copies of 01.
+            written.add_run(i%2, k)
             if i%2:
                 tail |= ((4**k-1)//3*2) << left
                 left += 2*k
@@ -156,32 +195,45 @@ class Period:
             tail >>= 8*length
         assert left == 0 and mask
         if group:
-            self.parts.append(bytes(group))
+            self.parts.append((bytes(group), written))
         self.lo = self.first//8
         self.hi = self.lo+len(mask)
         self.mask = int.from_bytes(mask, 'little')
         self.expected = int.from_bytes(bytes(b & 0xaa for b in mask), 'little')
 
-    def advance(self, queue):
+    def advance(self, queue, writes):
         a = queue.pop(self.bits//8, self.lo, self.hi)
         assert int.from_bytes(a, 'little') & self.mask == self.expected
         for part in self.parts:
-            if isinstance(part, bytes):
-                queue.put(part)
+            if len(part) == 2:
+                data, written = part
+                queue.put(data)
+                writes.append(written)
             else:
                 pos, shift, k = part
-                queue.put(pulse(a[pos] >> shift & 1, k))
+                bit = a[pos] >> shift & 1
+                queue.put(pulse(bit, k))
+                writes.add_run(bit, k)
 
-    def run(self, gap, data, limit):
+    def run(self, gap, data, limit, moves=False):
         q = Queue(data)
+        writes = Writes()
         for t in range(limit+1):
             if 8*q.size < self.bits:
                 # The remaining cells and the failed deletion must all
                 # lie before the first A. This is the actual halt test.
                 assert 8*q.size < self.first
-                return t, self.events*t+8*q.size+1, gap+self.bits*t+8*q.size+1
+                events = self.events*t+8*q.size+1
+                pops = self.bits*t+8*q.size
+                assert events == writes.ones+pops+1
+                assert pops == 8*len(data)+writes.ones+writes.zeros
+                result = t, events, gap+pops+1
+                if moves:
+                    steps = writes.head_moves(self.events, gap, 8*len(data), zero_bits(data))
+                    return (*result, steps)
+                return result
             if t < limit:
-                self.advance(q)
+                self.advance(q, writes)
         return None
 
 
@@ -203,6 +255,7 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('file', type=Path)
     parser.add_argument('--limit', type=int, default=10000, help='maximum complete periods')
+    parser.add_argument('--moves', action='store_true', help='also report individual head moves')
     args = parser.parse_args()
     if args.limit < 0:
         parser.error('the period limit must be nonnegative')
@@ -210,15 +263,17 @@ def main():
         p = Period(commands(f))
         gap, data = load_data(f)
     print(f'{p.events} commands per period, {8*len(data)} data cells')
-    result = p.run(gap, data, args.limit)
+    result = p.run(gap, data, args.limit, args.moves)
     if result is None:
         print(f'Still running after {args.limit} complete periods.')
         return
-    periods, events, gap = result
+    periods, events, gap = result[:3]
     print(f'Halt after {periods} full periods and the remaining deletions')
     print(f'Target D0 events  {events}')
     print(f'Target final gap  {gap}')
     print(f'Answer  {read_answer(gap)}')
+    if args.moves:
+        print(f'Target head moves  {result[3]}')
 
 
 if __name__ == '__main__':

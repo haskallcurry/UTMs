@@ -13,7 +13,7 @@ from subprocess import run
 from tempfile import TemporaryDirectory
 
 from check_output import DUMMY, STOP, children, source_trace, width
-from check_runner import EXE, cli
+from check_runner import EXE, cli, simulated
 from run_compact14 import Period, commands, load_data, read_answer, runs
 
 
@@ -227,14 +227,15 @@ def check_image(path, source, tape, left, bit, right):
     answer = trace[-1][2] + 2*trace[-1][3]
     periods = 102*s*8**t + answer - 27*s
     assert cycle.run(gap, data, periods-1) is None
-    k, events, final = cycle.run(gap, data, periods)
+    k, events, final, moves = cycle.run(gap, data, periods, moves=True)
     assert k == periods and read_answer(final) == answer
     assert events == (256*k+117)*p.H+1 and final == gap+(4*k+3)*39*p.H+1
-    expected = [f'Halt after {t} simulated steps', f'Target D0 events  {events}',
+    expected = [f'Halt after {simulated(t)}', f'Target D0 events  {events}',
                 f'Target final gap  {final}', f'Answer  {answer}']
     assert cli('--compact', source, tape, '--run', t) == expected
+    assert cli('--compact', source, tape, '--moves', t) == expected + [f'Target head moves  {moves}']
     assert cli('--read-compact', final) == [str(answer)]
-    print(f'{periods} full periods, {events} D0 events, gap {final}, answer {answer}')
+    print(f'{periods} full periods, {events} D0 events, gap {final}, answer {answer}, {moves} moves')
 
 
 def main():

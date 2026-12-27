@@ -1,7 +1,7 @@
 import UTMs.Binary14.Fixed.Access
 import UTMs.Binary14.Fixed.Run
 import UTMs.Binary14.Result.Run
-import UTMs.Binary14.Compact.Run
+import UTMs.Binary14.Motion.Run
 
 /-! Inspect a tape window, run a source, or export a compact binary input. -/
 
@@ -190,20 +190,22 @@ def wrap (s : String) : IO Nat := do
     throw (IO.userError "Enter a binary word for the fourteen-state machine.")
   return Result.Repeat.count (s.toList.map (· == '1'))
 
+def simulated (t : Nat) := if t == 1 then "1 simulated step" else s!"{t} simulated steps"
+
 def halt (t g e : Nat) : IO Unit := do
-  IO.println s!"Halt after {t} simulated steps"
+  IO.println s!"Halt after {simulated t}"
   IO.println s!"Target D0 events  {e}"
   IO.println s!"Target final gap  {g}"
 
 def running (t : Nat) : IO Unit := do
-  IO.println s!"Still running after {t} simulated steps. The next observation is guaranteed."
+  IO.println s!"Still running after {simulated t}. The next observation is guaranteed."
 
 def runFixed (k limit : Nat) (wrapped : Bool) : IO Unit := do
   showInner k
   IO.println s!"Preamble steps  {Fixed.ones k + 2}"
   match Fixed.run k limit with
   | .running => running limit
-  | .diverges t => IO.println s!"Diverges. The expanding sweep starts after {t} simulated steps."
+  | .diverges t => IO.println s!"Diverges. The expanding sweep starts after {simulated t}."
   | .halts t g e =>
     halt t g e
     if wrapped then
@@ -239,12 +241,14 @@ def exportCompact (s : Source) (path : String) (limitMiB : Nat) : IO Unit := do
     file.flush
   IO.println s!"Wrote {n} bytes to {path} in tape order, low bit first."
 
-def runCompact (s : Source) (limit : Nat) : IO Unit := do
+def runCompact (s : Source) (limit : Nat) (moves : Bool) : IO Unit := do
   match Compact.run s.machine s.config limit with
   | .running => running limit
   | .halts t g e y =>
     halt t g e
     IO.println s!"Answer  {y}"
+    if moves then
+      IO.println s!"Target head moves  {Motion.moves s.machine s.config t y}"
 
 open Compact.Buffer in
 def checkCompact : IO Unit := do
@@ -274,6 +278,8 @@ def checkCompact : IO Unit := do
   let .halts 1 g e 2 := Compact.run s.machine s.config 1 | throw (IO.userError "Expected two.")
   unless g == 129287847941 && e == 212125351937 && Compact.readGap g == 2 &&
       compactSize s == 963641351 do throw (IO.userError "Unexpected compact run.")
+  unless Motion.moves s.machine s.config 1 2 == 118602810486822039202253 do
+    throw (IO.userError "Unexpected number of head moves.")
   IO.println "110 prefix-XOR programs, 256 byte alignments and the compact example verified"
 
 def checkRuns : IO Unit := do
@@ -359,6 +365,7 @@ def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
   --fixed reads the fixed universal tape. --wrap encodes a fourteen-state input.\n\
   --unwrap recovers the inner run length from the final gap of a --wrap input.\n\
   --compact measures the smaller tape. Use --run LIMIT to simulate the source.\n\
+  Use --moves LIMIT in place of --run LIMIT to also count individual head moves on halt.\n\
   --export writes a new file, up to 1024 MiB by default. --read-compact GAP decodes the answer.\n\
   Use lake exe tape14 --check to run the finite cross-checks."
 
@@ -371,14 +378,17 @@ def main (args : List String) : IO UInt32 := do
     | ["--help"] => IO.println Tape14.usage
     | ["--read-compact", gap] => IO.println (Compact.readGap (← Tape14.readNat gap))
     | ["--compact", table, tape, "--run", limit] =>
-      Tape14.runCompact (← Tape14.parseSource table tape) (← Tape14.readNat limit)
+      Tape14.runCompact (← Tape14.parseSource table tape) (← Tape14.readNat limit) false
+    | ["--compact", table, tape, "--moves", limit] =>
+      Tape14.runCompact (← Tape14.parseSource table tape) (← Tape14.readNat limit) true
     | ["--compact", table, tape] =>
       Tape14.showCompact (← Tape14.parseSource table tape)
     | ["--compact", table, tape, "--export", path] =>
       Tape14.exportCompact (← Tape14.parseSource table tape) path 1024
     | ["--compact", table, tape, "--export", path, size] =>
       Tape14.exportCompact (← Tape14.parseSource table tape) path (← Tape14.readNat size)
-    | "--compact" :: _ => throw (IO.userError "Use --compact TABLE TAPE with --run LIMIT or --export FILE [MAX_MiB].")
+    | "--compact" :: _ =>
+      throw (IO.userError "Use --compact TABLE TAPE with --run LIMIT, --moves LIMIT or --export FILE [MAX_MiB].")
     | ["--fixed", count, "--run", limit] =>
       Tape14.runFixed (← Tape14.readNat count) (← Tape14.readNat limit) false
     | ["--wrap", word, "--run", limit] =>
