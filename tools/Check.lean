@@ -17,6 +17,21 @@ open UTMs
 #check Binary14.universal_input
 #check Binary14.repetition_complete
 #check Binary14.Variant.same_tape
+#check Binary14.Route.count
+#check Binary14.Route.distinct
+#check Binary14.Route.halt
+#check Binary14.Route.Search.space
+#check Binary14.Route.Search.classification
+#check Binary14.Route.same_result
+#check Binary14.Route.same_tally
+#check Binary14.Route.adjacent_output
+#check Binary14.Route.fixed_complete
+#check Binary14.Route.file_universal
+#check Binary14.Route.interpreter
+#check Binary14.Route.halt_times
+#check Binary14.Route.Example.output
+#check Binary14.Route.Example.visits
+#check Binary14.Route.Example.exact_time
 #check Binary14.Compact.simulates
 #check Binary14.Compact.universal
 #check Binary14.Compact.variants
@@ -87,6 +102,21 @@ open UTMs
 #print axioms Binary14.universal_input
 #print axioms Binary14.repetition_complete
 #print axioms Binary14.Variant.same_tape
+#print axioms Binary14.Route.count
+#print axioms Binary14.Route.distinct
+#print axioms Binary14.Route.halt
+#print axioms Binary14.Route.Search.space
+#print axioms Binary14.Route.Search.classification
+#print axioms Binary14.Route.same_result
+#print axioms Binary14.Route.same_tally
+#print axioms Binary14.Route.adjacent_output
+#print axioms Binary14.Route.fixed_complete
+#print axioms Binary14.Route.file_universal
+#print axioms Binary14.Route.interpreter
+#print axioms Binary14.Route.halt_times
+#print axioms Binary14.Route.Example.output
+#print axioms Binary14.Route.Example.visits
+#print axioms Binary14.Route.Example.exact_time
 #print axioms Binary14.Variant.result_universal
 #print axioms Binary14.Compact.simulates
 #print axioms Binary14.Compact.universal
