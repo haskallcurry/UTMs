@@ -8,8 +8,10 @@ halt when C scans 0.
 For each finite [binary Turing machine](../UTMs/Binary/Basic.lean) and
 each finite starting configuration the [compiler](../UTMs/Binary14/Input.lean)
 produces such an input. Lean proves that the two machines halt on exactly
-the same instances. This is a halting simulation. The construction drains
-its work queue on termination.
+the same instances. This guide describes the halting compiler. The
+[output compiler](Binary14Output.md) uses the same machine and the same
+first three layers. It controls the length of the final run of ones to
+return the simulated machine's numerical answer.
 
 The central idea is to use the **length** of an append operation to select
 bits from a cyclic program. Two possible lengths suffice to implement a

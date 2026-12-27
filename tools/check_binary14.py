@@ -64,16 +64,21 @@ def tape(program, gap, data):
 
 
 def sweep(t, x=0):
+    """Return elapsed transitions and, on halt, the observed run length."""
     q = 'L'
     for steps in range(50 * (len(t) + 10)):
         a = TABLE[q][x in t]
         if a == 'halt':
-            return steps, True
+            assert q == 'C' and x not in t and x - 1 not in t
+            length = 0
+            while x - 2 - length in t:
+                length += 1
+            return steps, length
         b, d, q = a
         (t.add if b == '1' else t.discard)(x)
         x += 1 if d == 'R' else -1
         if q == 'L' and x == 0:
-            return steps + 1, False
+            return steps + 1, None
     raise AssertionError('sweep timed out')
 
 
@@ -90,12 +95,12 @@ def table_case(runs, data, rounds=16):
             prog = integrate(prog)
             assert op == cmds[j % len(cmds)] == prog[-1]
             j += 1
-            dt, stop = sweep(state)
+            dt, result = sweep(state)
             steps += dt
             if not data:
-                assert stop and op == '1'
+                assert result == gap + 1 and op == '1'
                 return steps, True
-            assert not stop
+            assert result is None
             if op == '1':
                 gap += 1
                 data = data[1:]
@@ -115,10 +120,12 @@ def check_example():
     assert state == tape(prog, gap, data)
     steps = 0
     for j, data in enumerate(['101', '01', '011', '11', '1', '', None]):
-        elapsed, stopped = sweep(state, -2*len(prog) if j == 0 else 0)
+        elapsed, result = sweep(state, -2*len(prog) if j == 0 else 0)
         steps += elapsed
-        assert stopped == (data is None)
-        if not stopped:
+        if data is None:
+            assert result == gap + 1 == 7
+        else:
+            assert result is None
             prog = integrate(prog)
             gap += int(prog[-1])
             assert state == tape(prog, gap, data)

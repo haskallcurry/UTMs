@@ -2,16 +2,20 @@
 
 ## A fourteen-state, two-symbol universal Turing machine
 
-**A fixed machine with 14 working states and two symbols simulates every finite binary Turing machine with respect to halting.** It uses one two-way tape with a finite input and zero everywhere else. Start in state L on the leftmost 1. Each of the 27 defined instructions writes one bit and moves one cell. The machine halts exactly when C reads 0.
+**A fixed machine with 14 working states and two symbols computes every partial recursive function.** It uses one two-way tape with a finite input and zero everywhere else. Start in state L on the leftmost 1. Each of the 27 defined instructions writes one bit and moves one cell. The machine halts exactly when C reads 0.
 
-The [Lean proof](UTMs/Binary14/Input.lean) gives a compiler and an unbounded equivalence for every source machine `M` and every finite starting configuration `c`.
+The [Lean proof](UTMs/Binary14/Result/Partrec.lean) gives a single primitive recursive input format for a program index and a natural number. **One run of ones on the halted tape carries the answer.** Count leftward starting two cells left of the head. A fixed primitive recursive function of that count recovers the result. If the program diverges, so does the machine.
 
 ```lean
-theorem universal_input (M : Binary.Machine Q) (c : Binary.Config Q) :
-    Halts machine.step (Binary.input .L (inputWord M c)) ↔ Halts M.step c
+theorem functional_universality :
+    ∃ (write : ℕ → ℕ → List Bool) (read : ℕ → ℕ),
+      Primrec₂ write ∧ Primrec read ∧ (∀ i n, (write i n).head? = some true) ∧
+      ∀ f : ℕ →. ℕ, Partrec f ↔ ∃ i, ∀ n, compute read (write i n) = f n
 ```
 
-The only variable input needed is the **number of copies of one fixed block**. There exist fixed binary strings $u,v,w$ such that the set of $n$ for which the machine halts on $uv^nw$ is recursively enumerable complete. The [proof](UTMs/Binary14/Repetition.lean) gives primitive recursive reductions from every recursively enumerable predicate.
+The [output compiler](UTMs/Binary14/Result/Universal.lean) works for any finite binary machine and starting configuration. It preserves the binary number under and to the right of the final source head, least significant bit first. For example, Lean [proves](UTMs/Binary14/Result/Example.lean) that a program computing $2n+1$ gives 13 on input 6.
+
+For halting alone, the only variable input needed is the **number of copies of one fixed block**. There exist fixed binary strings $u,v,w$ such that the set of $n$ for which the machine halts on $uv^nw$ is recursively enumerable complete. The [proof](UTMs/Binary14/Repetition.lean) gives primitive recursive reductions from every recursively enumerable predicate.
 
 ### Machine
 
@@ -34,7 +38,7 @@ Read an entry as write, move, next state. For instance, `0RJ` writes 0, moves ri
 | X | 1RW | 0RU |
 | Y | 0RU | 1RF |
 
-The [search](docs/Binary14.md#6-reproducing-the-search) also found two interchangeable choices for F reading 1. Replace `0LC` by `0LL` or `0LM`. Lean [proves](UTMs/Binary14/Variants.lean) that all three machines have identical tapes and head positions after every step from L and halt at the same time.
+The [search](docs/Binary14.md#6-reproducing-the-search) also found two interchangeable choices for F reading 1. Replace `0LC` by `0LL` or `0LM`. Lean [proves](UTMs/Binary14/Variants.lean) that all three machines have identical tapes and head positions after every step from L and halt at the same time. They [compute the same functions](UTMs/Binary14/Result/Partrec.lean) with the same input and output conventions.
 
 **Try it.** Start on the first bit of `1010111010101011011010` in state L. The machine makes 429 transitions and stops in C on a zero. Lean [checks the exact count](UTMs/Binary14/Example.lean). This small program exercises both ways to append to the queue.
 
@@ -43,10 +47,11 @@ The [search](docs/Binary14.md#6-reproducing-the-search) also found two interchan
 The program cycles through integers $k$. Each integer consumes a bit from a queue. On a 0 it appends $1^k$, and on a 1 it appends $(01)^k$. The difference in output lengths shifts where the next bits land. The compiler uses these shifts to select entries of a lookup table and simulate the two children of each Genera Tag production.
 
 * The [construction and proof guide](docs/Binary14.md) follows the tape sweeps, the cyclic program, the 18-position counter and the stopping mechanism.
+* The [output proof guide](docs/Binary14Output.md) explains how the machine returns a number and connects it to Mathlib's partial recursive functions.
 * [`Binary14.simulates` and `Binary14.universal`](UTMs/Binary14/Universal.lean) relate the source to the fixed transition table at source step boundaries. Each continuing step takes a finite positive number of target transitions. A source halt permits finite cleanup.
 * The [fixed-program theorem](UTMs/Binary14/Completeness.lean) and [input theorem](UTMs/Binary14/Input.lean) prove RE-completeness both with a fixed program and under the leftmost input convention.
 
-The general construction is expensive. Even for a one-state source, the program alone occupies $2^{91}$ cells by the [size calculation](UTMs/Binary14/Size.lean). The 429-step example uses the queue interpreter directly.
+The general construction is expensive. Even for a one-state source, the program alone occupies $2^{91}$ cells in both the [halting compiler](UTMs/Binary14/Size.lean) and the [output compiler](UTMs/Binary14/Result/Size.lean). The 429-step example uses the queue interpreter directly.
 
 ## A two-state, thirteen-symbol universal Turing machine
 
@@ -104,9 +109,9 @@ lake exe cache get
 lake --wfail build
 ```
 
-Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
+Inspect the table, theorem statements and axiom dependencies with `lake env lean tools/Check.lean`. Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
-For additional finite tests of the binary machine, run `python3 tools/check_binary14.py`. The script reads the table from the proof guide and simulates short programs on an otherwise blank tape. It also checks the higher-level constructions separately.
+For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
 
 ## Credits
 

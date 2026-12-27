@@ -1,0 +1,37 @@
+import UTMs
+
+/-!
+Run `lake env lean tools/Check.lean` after building the project.
+Inspect the transition table, public theorems and their logical dependencies.
+-/
+
+open UTMs
+
+#print Binary14.table
+#print Binary14.Result.compute
+#print Binary14.Result.gap
+#check Binary14.dimensions
+#check Binary14.halting_instruction
+#check Binary14.universal_input
+#check Binary14.repetition_complete
+#check Binary14.Variant.same_tape
+#check Binary14.Result.universal
+#check Binary14.Result.functional_universality
+#check Binary14.Result.shared_interpreter
+#check Binary14.Result.Example.thirteen
+#check Grill13.universal
+#check Grill13.fixed_program_complete
+
+#print axioms Binary14.dimensions
+#print axioms Binary14.halting_instruction
+#print axioms Binary14.universal_input
+#print axioms Binary14.repetition_complete
+#print axioms Binary14.Variant.same_tape
+#print axioms Binary14.Variant.result_universal
+#print axioms Binary14.Result.universal
+#print axioms Binary14.Result.functional_universality
+#print axioms Binary14.Result.shared_interpreter
+#print axioms Binary14.Result.Example.thirteen
+#print axioms Binary14.Example.sample_steps
+#print axioms Grill13.universal
+#print axioms Grill13.fixed_program_complete
