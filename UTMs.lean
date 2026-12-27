@@ -9,3 +9,6 @@ public import UTMs.Binary14.Result.Example
 public import UTMs.Binary14.Observe.Explicit
 public import UTMs.Binary14.Result.Size
 public import UTMs.Binary14.Access.Input
+public import UTMs.Binary14.Fixed.Example
+public import UTMs.Binary14.Fixed.Trace
+public import UTMs.Binary14.Fixed.Access

@@ -198,6 +198,10 @@ also rules out a spurious target halt during an infinite source run.
 
 ## One variable block count
 
+The [fixed universal words](Binary14Fixed.md) specialize this construction
+to a reflected copy of the fourteen-state machine. The general construction
+below works for any finite binary source.
+
 The [one-block theorem](../UTMs/Binary14/Result/OneBlock.lean) combines
 numerical output with the simple input shape $uv^kw$. There are fixed
 binary strings $u,v,w$, a fixed primitive recursive count $N(i,n)$,

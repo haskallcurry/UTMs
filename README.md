@@ -15,7 +15,7 @@ theorem functional_universality :
 
 The [output compiler](UTMs/Binary14/Result/Universal.lean) works for any finite binary machine and starting configuration. It preserves the binary number under and to the right of the final source head, least significant bit first. For example, Lean [proves](UTMs/Binary14/Result/Example.lean) that a program computing $2n+1$ gives 13 on input 6.
 
-The [one-block theorem](UTMs/Binary14/Result/OneBlock.lean) goes further. **Only the number of copies of a fixed block needs to change**, even when both the program and the argument change. There exist fixed binary strings $u,v,w$ and primitive recursive maps $N,D$ such that all three machines on $uv^{N(i,n)}w$ compute program $i$ on argument $n$, with answer $D(G)$ for the measured run length $G$. Halting on $uv^kw$ is recursively enumerable complete as a predicate of $k$.
+**Only one repetition count needs to change.** Lean [defines three fixed binary strings](UTMs/Binary14/Fixed/Words.lean) $u,v,w$ and [proves](UTMs/Binary14/Fixed/Universal.lean) that all three variants compute every partial recursive function on inputs $uv^kw$. A primitive recursive map takes a program index and argument to $k$. Halting on these inputs is recursively enumerable complete as a predicate of $k$. [Six copies halt and seven run forever](docs/Binary14Fixed.md).
 
 **Every simulated step is observable**, including on infinite runs. Count how often D reads 0. At [specified counts](docs/Binary14Trace.md), the tape gives the source state, scanned bit and both sides of its tape. The [Lean proof](UTMs/Binary14/Observe/Explicit.lean) shows that the decoder needs only the enumeration of the source states.
 
@@ -54,6 +54,7 @@ The program cycles through integers $k$. Each integer consumes a bit from a queu
 
 * The [construction and proof guide](docs/Binary14.md) follows the tape sweeps, the cyclic program, the 18-position counter and the stopping mechanism.
 * The [output proof guide](docs/Binary14Output.md) explains how the machine returns a number and connects it to Mathlib's partial recursive functions.
+* The [fixed words](docs/Binary14Fixed.md) use a reflected copy of the machine as the source. The tape reader can inspect them with `lake exe tape14 --fixed 6 header:12`.
 * The [one-block construction](docs/Binary14Output.md#one-variable-block-count) replaces the variable padding and initial gap with a preamble read by the source machine.
 * [`Binary14.simulates` and `Binary14.universal`](UTMs/Binary14/Universal.lean) relate the source to the fixed transition table at source step boundaries. Each continuing step takes a finite positive number of target transitions. A source halt permits finite cleanup.
 * The [fixed-program theorem](UTMs/Binary14/Completeness.lean) and [input theorem](UTMs/Binary14/Input.lean) prove RE-completeness both with a fixed program and under the leftmost input convention.
@@ -120,7 +121,7 @@ lake --wfail build
 
 Inspect the table, theorem statements and axiom dependencies with `lake env lean tools/Check.lean`. Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
-For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
+Run `lake exe tape14 --check` to test the tape reader and the fixed input format. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
 
 ## Credits
 

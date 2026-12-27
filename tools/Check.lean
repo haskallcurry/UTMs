@@ -35,6 +35,21 @@ open UTMs
 #check Binary14.Access.first_row
 #check Binary14.Access.length
 #check Binary14.Access.read
+#check Binary14.Fixed.lengths
+#check Binary14.Fixed.input_length
+#check Binary14.Fixed.self_simulation
+#check Binary14.Fixed.complete
+#check Binary14.Fixed.interpreter
+#check Binary14.Fixed.universal
+#check Binary14.Fixed.all_counts
+#check Binary14.Fixed.output_length
+#check Binary14.Fixed.trace
+#check Binary14.Fixed.reader_length
+#check Binary14.Fixed.reader_cell
+#check Binary14.Fixed.Example.six
+#check Binary14.Fixed.Example.least
+#check Binary14.Fixed.Example.seven
+#check Binary14.Fixed.Example.padded
 #check Binary14.Result.Example.thirteen
 #check Grill13.universal
 #check Grill13.fixed_program_complete
@@ -65,6 +80,21 @@ open UTMs
 #print axioms Binary14.Access.first_row
 #print axioms Binary14.Access.length
 #print axioms Binary14.Access.read
+#print axioms Binary14.Fixed.lengths
+#print axioms Binary14.Fixed.input_length
+#print axioms Binary14.Fixed.self_simulation
+#print axioms Binary14.Fixed.complete
+#print axioms Binary14.Fixed.interpreter
+#print axioms Binary14.Fixed.universal
+#print axioms Binary14.Fixed.all_counts
+#print axioms Binary14.Fixed.output_length
+#print axioms Binary14.Fixed.trace
+#print axioms Binary14.Fixed.reader_length
+#print axioms Binary14.Fixed.reader_cell
+#print axioms Binary14.Fixed.Example.six
+#print axioms Binary14.Fixed.Example.least
+#print axioms Binary14.Fixed.Example.seven
+#print axioms Binary14.Fixed.Example.padded
 #print axioms Binary14.Result.Example.thirteen
 #print axioms Binary14.Example.sample_steps
 #print axioms Grill13.universal

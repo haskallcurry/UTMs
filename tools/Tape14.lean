@@ -1,4 +1,5 @@
-import UTMs.Binary14.Access.Input
+import UTMs.Binary14.Fixed.Access
+import UTMs.Binary14.Fixed.Trace
 
 /-! Inspect a window of the compiled input without constructing the full tape. -/
 
@@ -74,19 +75,19 @@ def role : Binary.Kind → Nat
   | .R => 2
   | .trailer => 3
 
-def letterId {n} : Binary.Letter (Fin n) → Nat
+def letterId {Q} (ordinal : Q → Nat) : Binary.Letter Q → Nat
   | .dummy => 0
   | .stop => 1
-  | .main q b k => 2 + 20*q.val + 5*role k + b.toNat
-  | .broadcast q k => 2 + 20*q.val + 5*role k + 2
-  | .reset q b k => 2 + 20*q.val + 5*role k + 3 + b.toNat
+  | .main q b k => 2 + 20*ordinal q + 5*role k + b.toNat
+  | .broadcast q k => 2 + 20*ordinal q + 5*role k + 2
+  | .reset q b k => 2 + 20*ordinal q + 5*role k + 3 + b.toNat
 
 /-- Index in the alphabet of the output compiler. Checked against the
 entire Lean enumeration every time the source is loaded. -/
-def itemId {n} : Result.Item (Binary.Letter (Fin n)) → Nat
+def itemId {Q} (ordinal : Q → Nat) : Result.Item (Binary.Letter Q) → Nat
   | .delay d => d.val
-  | .large x k i => 19 + 1448*letterId x + 36*k.val + i.val
-  | .small e s i => 19 + 1448*letterId e.letter + 1296 +
+  | .large x k i => 19 + 1448*letterId ordinal x + 36*k.val + i.val
+  | .small e s i => 19 + 1448*letterId ordinal e.letter + 1296 +
       19*(4*e.long.toNat+2*e.marked.toNat+s.toNat) + i.val
 
 def parseAction (n : Nat) (cs : List Char) : IO (Option (Binary.Action (Fin n))) := do
@@ -121,7 +122,7 @@ def parseSource (table tape : String) : IO Input := do
     unless (left ++ right).toList.all (fun c => c == '0' || c == '1') do
       throw (IO.userError "Enter a binary source tape.")
     let bits (w : String) := w.toList.map (· == '1')
-    return Access.prepare M ⟨⟨0,hn⟩, Tape.atRight false (bits left).reverse (bits right)⟩ itemId
+    return Access.prepare M ⟨⟨0,hn⟩, Tape.atRight false (bits left).reverse (bits right)⟩ (itemId Fin.val)
   throw (IO.userError "The source needs a start state.")
 
 def anchors (s : Input) : List (String × Int) :=
@@ -129,9 +130,9 @@ def anchors (s : Input) : List (String × Int) :=
   [("start",0), ("row",2*s.H), ("delimiter",s.program), ("marker",s.marker),
     ("data",data), ("header",s.header), ("phase",s.phase), ("end",s.total)]
 
-def locate (s : Input) (str : String) : Option Int := do
+def locate (s : Input) (str : String) (extra : List (String × Int) := []) : Option Int := do
   if let some i := str.toInt? then return i
-  for (name, pos) in anchors s do
+  for (name, pos) in anchors s ++ extra do
     if str == name then return pos
     if str.startsWith (name ++ "+") then
       return pos + Int.ofNat (← (str.drop (name.length+1)).toString.toNat?)
@@ -144,14 +145,61 @@ def readWindow (s : Input) (i : Int) (n : Nat) : String := Id.run do
   for j in [:n] do out := out.push (if s.cell (i+j) then '1' else '0')
   return out
 
-def window (s : Input) (query : String) : IO Unit := do
+def window (s : Input) (query : String) (extra : List (String × Int) := []) : IO Unit := do
   let (addr, count) ← match query.splitOn ":" with
     | [b] => pure (b,some 1)
     | [b,n] => pure (b,n.toNat?)
     | _ => throw (IO.userError "Use offset or offset:count.")
-  let some i := locate s addr | throw (IO.userError s!"Bad address {addr}.")
+  let some i := locate s addr extra | throw (IO.userError s!"Bad address {addr}.")
   let some n := count | throw (IO.userError "The length must be a natural number.")
   IO.println s!"{query}  {readWindow s i n}"
+
+def display (s : Input) (queries : List String) (extra : List (String × Int) := []) : IO Unit := do
+  IO.println s!"{s.size} initial letters, {s.labels} packet labels"
+  IO.println s!"{s.program} program cells, {s.total} cells including the trailing blank"
+  for (name,n) in anchors s ++ extra do IO.println s!"{name}  {n}"
+  for q in queries do window s q extra
+
+def fixedId := itemId (fun q => Fixed.source.states.idxOf q)
+
+def showFixed (k : Nat) (queries : List String) : IO Unit := do
+  let bs := Fixed.inner k
+  let inner := if bs.isEmpty then "(blank)" else String.ofList (bs.map (fun b => if b then '1' else '0'))
+  IO.println s!"{k} copies, inner word {inner}"
+  IO.println s!"First inner observation after {Fixed.events k (Fixed.ones k+2)} D0 events"
+  display (Fixed.reader k fixedId) queries [("copies",Fixed.startCopies), ("suffix",Fixed.startSuffix k)]
+
+def readNat (s : String) : IO Nat := do
+  let some n := s.toNat? | throw (IO.userError "Use a natural number.")
+  return n
+
+def wrap (s : String) : IO Nat := do
+  unless s.toList.all (fun c => c == '0' || c == '1') do
+    throw (IO.userError "Enter a binary word for the fourteen-state machine.")
+  return Result.Repeat.count (s.toList.map (· == '1'))
+
+def checkFixed : IO Unit := do
+  unless checkIndex fixedId 0 (Result.target Fixed.source).letters do
+    throw (IO.userError "Unexpected fixed label numbering.")
+  let six := Fixed.reader 6 fixedId
+  let seven := Fixed.reader 7 fixedId
+  unless six.program == 2^107 && six.total == 6756577699216462709977428084654085 &&
+      seven.total == six.total + 324*2^101 && six.marker == six.program + 3 &&
+      Fixed.startSuffix 6 == six.phase - 324*2^101 do
+    throw (IO.userError "Unexpected fixed layout.")
+  let address := 5956690170476585198839656970452992
+  unless readWindow six address 12 == "111111111111" &&
+      readWindow seven address 12 == "111101010101" &&
+      readWindow six (six.program-8 : Nat) 20 == "10101011011011111111" do
+    throw (IO.userError "Unexpected six- or seven-copy window.")
+  unless (← wrap "11") == 223 && (← wrap "111010110110011") == 13803192319 &&
+      Fixed.read 316670867268673384717127835661752866152143910510526467 == 1 do
+    throw (IO.userError "Unexpected wrapper count or output.")
+  for k in [:4096] do
+    let m := Binary.number (Fixed.inner k)
+    unless k+1 == 2^(Fixed.ones k) * (2*m+1) do
+      throw (IO.userError s!"Copy count mismatch at {k}.")
+  IO.println "4096 copy counts, six- and seven-copy windows and output readout verified"
 
 def check : IO Unit := do
   checkMasks
@@ -174,12 +222,18 @@ def check : IO Unit := do
   unless both.size == 8 && both.total == both.phase+1 do
     throw (IO.userError "Source head position mismatch.")
   IO.println "Full tape windows, source-rule change and source head position verified"
+  checkFixed
 
 def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
+  lake exe tape14 --fixed COPIES [OFFSET[:COUNT] ...]\n\
+  lake exe tape14 --wrap WORD [OFFSET[:COUNT] ...]\n\
+  lake exe tape14 --unwrap GAP\n\
   Example  lake exe tape14 ---1RA 1 start:16 delimiter-8:12 header:16 end-8:12\n\
   Each source row gives the actions on 0 and 1. Separate rows with _.\n\
   Use --- to halt. Start in A at @ or at the first bit when @ is absent.\n\
   An address can be an integer or a printed name with a signed offset.\n\
+  --fixed reads the fixed universal tape. --wrap encodes a fourteen-state input.\n\
+  --unwrap recovers the inner run length from the final gap of a --wrap input.\n\
   Use lake exe tape14 --check to run the finite cross-checks."
 
 end Tape14
@@ -189,12 +243,11 @@ def main (args : List String) : IO UInt32 := do
     match args with
     | ["--check"] => Tape14.check
     | ["--help"] => IO.println Tape14.usage
+    | "--fixed" :: count :: queries => Tape14.showFixed (← Tape14.readNat count) queries
+    | "--wrap" :: word :: queries => Tape14.showFixed (← Tape14.wrap word) queries
+    | ["--unwrap",gap] => IO.println (Fixed.read (← Tape14.readNat gap))
     | table :: tape :: queries =>
-      let s ← Tape14.parseSource table tape
-      IO.println s!"{s.size} initial letters, {s.labels} packet labels"
-      IO.println s!"{s.program} program cells, {s.total} cells including the trailing blank"
-      for (name,n) in Tape14.anchors s do IO.println s!"{name}  {n}"
-      for q in queries do Tape14.window s q
+      Tape14.display (← Tape14.parseSource table tape) queries
     | _ =>
       IO.eprintln Tape14.usage
       return 2

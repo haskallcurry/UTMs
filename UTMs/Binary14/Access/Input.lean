@@ -82,23 +82,35 @@ def Input.cell (s : Input) (i : ℤ) := if i < 0 then false else s.tape.cell i.t
 
 def Input.total (s : Input) := s.tape.size
 
+/-- The gap offset and packet row are independent inputs. This allows
+both the padded compiler and the one-block family to use this reader. -/
+def fromPackets (idx : α → ℕ) (s n : ℕ) (ps : View α) (q : ℕ) : Input :=
+  let L := shape T
+  let prog := programView T L idx
+  let gap := T.cells * n + 2
+  let marker := prog.size + 1 + gap
+  let data := payload L idx T.move ps q
+  let tape := prog ++ (one false ++ (fill gap true ++ (one false ++ (data ++ one false))))
+  let hdr := marker + 1 + (L.before + 16*idx (ps.get 0))*L.H
+  let phase := marker + 1 + T.cells*ps.size
+  ⟨tape, s, T.letters.length, L.H, prog.size, marker, hdr, phase⟩
+
+theorem fromPackets_exact {xs : List α} {ps : View α} (hp : ps.Represents xs) (s n q : ℕ) :
+    (fromPackets T T.number s n ps q).tape.Represents (Encoding.word T n ⟨q,xs⟩) := by
+  rw [Encoding.word, queue]
+  have hv := payload_exact T hp q
+  have hh := (program_exact T).append ((single false).append ((filled (T.cells*n+2) true).append
+    ((single false).append (hv.append (single false)))))
+  simp only [singleton_append] at hh
+  exact hh
+
 variable {Q : Type} [DecidableEq Q] (M : Binary.Machine Q) (c : Binary.Config Q)
 
 abbrev Label (Q : Type) := Result.Item (Binary.Letter Q)
 
 def assemble (idx : Label Q → ℕ) : Input :=
-  let T := Result.target M
-  let L := shape T
-  let prog := programView T L idx
   let s := (letters c).size
-  let gap := T.cells * (496*s) + 2
-  let marker := prog.size + 1 + gap
-  let ps := packets c
-  let data := payload L idx T.move ps (Expansion.phase c.tape.read)
-  let tape := prog ++ (one false ++ (fill gap true ++ (one false ++ (data ++ one false))))
-  let hdr := marker + 1 + (L.before + 16*idx (ps.get 0))*L.H
-  let phase := marker + 1 + T.cells*ps.size
-  ⟨tape, s, T.letters.length, L.H, prog.size, marker, hdr, phase⟩
+  fromPackets (target M) idx s (496*s) (packets c) (Expansion.phase c.tape.read)
 
 /-- Use a fast label index if it agrees with the enumeration, falling
 back to the original index function for any other candidate. -/
@@ -116,15 +128,8 @@ theorem prepare_eq (idx : Label Q → ℕ) :
 
 theorem exact (idx : Label Q → ℕ) :
     (prepare M c idx).tape.Represents (Result.inputWord M c) := by
-  rw [prepare_eq, Result.inputWord, initial_size, Encoding.word, queue]
-  let T := target M
-  let hv := payload_exact T (packets_exact c) (Expansion.phase c.tape.read)
-  let gap := T.cells * (496*(letters c).size) + 2
-  have hh := (program_exact T).append ((single false).append ((filled gap true).append
-    ((single false).append (hv.append (single false)))))
-  simp only [singleton_append] at hh
-  simp only [assemble, state]
-  exact hh
+  rw [prepare_eq, Result.inputWord, initial_size]
+  exact fromPackets_exact (target M) (packets_exact c) _ _ _
 
 theorem length (idx : Label Q → ℕ) :
     (prepare M c idx).total = (Result.inputWord M c).length := (exact M c idx).length.symm

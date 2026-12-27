@@ -45,6 +45,11 @@ This prints the layout and the two windows. The theorem
 `Result.Example.thirteen` establishes the answer 13. Expanding or
 executing this entire target tape remains impractical.
 
+For the [fixed universal words](Binary14Fixed.md), use `lake exe tape14 --fixed 6`
+to inspect the six-copy tape or `lake exe tape14 --wrap 11` to encode
+the fourteen-state input `11` with its output preserved. Both commands
+accept the same windows as the general reader.
+
 ## Input syntax
 
 Use `lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]`.
