@@ -12,6 +12,8 @@ open UTMs
 #print Binary14.Result.gap
 #check Binary14.dimensions
 #check Binary14.halting_instruction
+#check Binary14.Example.visits
+#check Binary14.Example.full_steps
 #check Binary14.universal_input
 #check Binary14.repetition_complete
 #check Binary14.Variant.same_tape
@@ -24,12 +26,18 @@ open UTMs
 #check Binary14.Observe.read_independent
 #check Binary14.Observe.read_primrec
 #check Binary14.Observe.repeated_trace
+#check Binary14.Observe.counted_trace
+#check Binary14.Observe.events_primrec
+#check Binary14.Observe.sample_primrec
+#check Binary14.Observe.counted_repeated
 #check Binary14.Result.Example.thirteen
 #check Grill13.universal
 #check Grill13.fixed_program_complete
 
 #print axioms Binary14.dimensions
 #print axioms Binary14.halting_instruction
+#print axioms Binary14.Example.visits
+#print axioms Binary14.Example.full_steps
 #print axioms Binary14.universal_input
 #print axioms Binary14.repetition_complete
 #print axioms Binary14.Variant.same_tape
@@ -43,6 +51,10 @@ open UTMs
 #print axioms Binary14.Observe.read_independent
 #print axioms Binary14.Observe.read_primrec
 #print axioms Binary14.Observe.repeated_trace
+#print axioms Binary14.Observe.counted_trace
+#print axioms Binary14.Observe.events_primrec
+#print axioms Binary14.Observe.sample_primrec
+#print axioms Binary14.Observe.counted_repeated
 #print axioms Binary14.Result.Example.thirteen
 #print axioms Binary14.Example.sample_steps
 #print axioms Grill13.universal
