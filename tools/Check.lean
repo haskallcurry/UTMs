@@ -132,6 +132,40 @@ open UTMs
 #check Binary14.Solo.output
 #check Binary14.Solo.Example.bit
 #check Binary14.Solo.Example.self
+#check Binary14.Dense.ask_eq
+#check Binary14.Dense.expose
+#check Binary14.Dense.area_bound
+#check Binary14.Dense.ink_bound
+#check Binary14.Dense.scale_bound
+#check Binary14.Dense.period_bound
+#check Binary14.Dense.program_bound
+#check Binary14.Dense.data_bound
+#check Binary14.Dense.Numeric.exported
+#check Binary14.Dense.Numeric.exported_size
+#check Binary14.Dense.Numeric.file_universal
+#check Binary14.Dense.Numeric.file_primrec
+#check Binary14.Dense.Numeric.interpreter
+#check Binary14.Dense.Numeric.run_correct
+#check Binary14.Dense.Numeric.packets_correct
+#check Binary14.Dense.Numeric.output
+#check Binary14.Dense.Decision.exported
+#check Binary14.Dense.Decision.exported_size
+#check Binary14.Dense.Decision.file_universal
+#check Binary14.Dense.Decision.linear
+#check Binary14.Dense.Decision.file_time
+#check Binary14.Dense.Decision.packets_correct
+#check Binary14.Dense.Decision.output
+#check Binary14.Dense.solo_polynomial
+#check Binary14.Dense.poly_polynomial
+#check Binary14.Dense.solo_correct
+#check Binary14.Dense.poly_correct
+#check Binary14.Dense.solo_primrec
+#check Binary14.Dense.poly_primrec
+#check Binary14.Dense.Example.two
+#check Binary14.Dense.Example.bit
+#check Binary14.Dense.Example.one
+#check Binary14.Dense.Example.self
+#check Binary14.Dense.Example.measured
 #check Binary14.Result.universal
 #check Binary14.Result.functional_universality
 #check Binary14.Result.shared_interpreter
@@ -302,6 +336,40 @@ open UTMs
 #print axioms Binary14.Solo.output
 #print axioms Binary14.Solo.Example.bit
 #print axioms Binary14.Solo.Example.self
+#print axioms Binary14.Dense.ask_eq
+#print axioms Binary14.Dense.expose
+#print axioms Binary14.Dense.area_bound
+#print axioms Binary14.Dense.ink_bound
+#print axioms Binary14.Dense.scale_bound
+#print axioms Binary14.Dense.period_bound
+#print axioms Binary14.Dense.program_bound
+#print axioms Binary14.Dense.data_bound
+#print axioms Binary14.Dense.Numeric.exported
+#print axioms Binary14.Dense.Numeric.exported_size
+#print axioms Binary14.Dense.Numeric.file_universal
+#print axioms Binary14.Dense.Numeric.file_primrec
+#print axioms Binary14.Dense.Numeric.interpreter
+#print axioms Binary14.Dense.Numeric.run_correct
+#print axioms Binary14.Dense.Numeric.packets_correct
+#print axioms Binary14.Dense.Numeric.output
+#print axioms Binary14.Dense.Decision.exported
+#print axioms Binary14.Dense.Decision.exported_size
+#print axioms Binary14.Dense.Decision.file_universal
+#print axioms Binary14.Dense.Decision.linear
+#print axioms Binary14.Dense.Decision.file_time
+#print axioms Binary14.Dense.Decision.packets_correct
+#print axioms Binary14.Dense.Decision.output
+#print axioms Binary14.Dense.solo_polynomial
+#print axioms Binary14.Dense.poly_polynomial
+#print axioms Binary14.Dense.solo_correct
+#print axioms Binary14.Dense.poly_correct
+#print axioms Binary14.Dense.solo_primrec
+#print axioms Binary14.Dense.poly_primrec
+#print axioms Binary14.Dense.Example.two
+#print axioms Binary14.Dense.Example.bit
+#print axioms Binary14.Dense.Example.one
+#print axioms Binary14.Dense.Example.self
+#print axioms Binary14.Dense.Example.measured
 #print axioms Binary14.Result.universal
 #print axioms Binary14.Result.functional_universality
 #print axioms Binary14.Result.shared_interpreter
