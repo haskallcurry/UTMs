@@ -20,3 +20,4 @@ public import UTMs.Binary14.Routes.Example
 public import UTMs.Binary14.Poly.Example
 public import UTMs.Binary14.Readback.Example
 public import UTMs.Binary14.Reduce.Example
+public import UTMs.Binary14.Solo.Example

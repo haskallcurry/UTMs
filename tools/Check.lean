@@ -116,6 +116,22 @@ open UTMs
 #check Binary14.Reduce.Example.two
 #check Binary14.Reduce.Example.bit
 #check Binary14.Reduce.Example.self
+#check Binary14.Solo.Controller.one
+#check Binary14.Solo.Controller.halt
+#check Binary14.Solo.packet_simulation
+#check Binary14.Solo.complete
+#check Binary14.Solo.file_universal
+#check Binary14.Solo.file_primrec
+#check Binary14.Solo.file_time
+#check Binary14.Solo.file_linear
+#check Binary14.Solo.polynomial
+#check Binary14.Solo.exported_size
+#check Binary14.Solo.clock_correct
+#check Binary14.Solo.run_correct
+#check Binary14.Solo.packets_correct
+#check Binary14.Solo.output
+#check Binary14.Solo.Example.bit
+#check Binary14.Solo.Example.self
 #check Binary14.Result.universal
 #check Binary14.Result.functional_universality
 #check Binary14.Result.shared_interpreter
@@ -270,6 +286,22 @@ open UTMs
 #print axioms Binary14.Reduce.Example.two
 #print axioms Binary14.Reduce.Example.bit
 #print axioms Binary14.Reduce.Example.self
+#print axioms Binary14.Solo.Controller.one
+#print axioms Binary14.Solo.Controller.halt
+#print axioms Binary14.Solo.packet_simulation
+#print axioms Binary14.Solo.complete
+#print axioms Binary14.Solo.file_universal
+#print axioms Binary14.Solo.file_primrec
+#print axioms Binary14.Solo.file_time
+#print axioms Binary14.Solo.file_linear
+#print axioms Binary14.Solo.polynomial
+#print axioms Binary14.Solo.exported_size
+#print axioms Binary14.Solo.clock_correct
+#print axioms Binary14.Solo.run_correct
+#print axioms Binary14.Solo.packets_correct
+#print axioms Binary14.Solo.output
+#print axioms Binary14.Solo.Example.bit
+#print axioms Binary14.Solo.Example.self
 #print axioms Binary14.Result.universal
 #print axioms Binary14.Result.functional_universality
 #print axioms Binary14.Result.shared_interpreter

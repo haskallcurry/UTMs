@@ -67,24 +67,11 @@ theorem time (r : Route) {t : ℕ} {d : Binary.Config Q}
     {w : List Bool} (hw : Compact.Padding.More (Binary.input .L (word M c)) (Binary.input .L w)) :
     ∃ n, n ≤ timeBound M (Poly.size c) t ∧ r.Finishes (Binary.input .L w) n := by
   obtain ⟨k,hk,_,hu⟩ := Poly.complete M hr hd
-  have h := (certified M).end_run (active M c) hu
-  let a := (plan M).convert (table M) (initial M c)
-  obtain ⟨n,hs,hn⟩ := Motion.steps_bound (show a.pos = 0 from rfl) h
-  have hw' : Motion.Stops .C w n :=
-    (Motion.variant_stops (.inl rfl) (w := word M c) hs).padding hw
-  rw [Motion.Stops,variant_C] at hw'
-  obtain ⟨x,b,z,hz,hb,ht⟩ := Route.halt_times _ n hw'
-  have he : a.data.length+k+1 ≤ 336*work (Poly.size c) t := by
-    rw [show a.data.length = (initial M c).data.length from length_map _,Poly.initial_size]
-    have := Poly.capacity_le (Poly.size c)
-    have := Poly.work_ge (Poly.size c) t
-    have := hk.trans (Poly.bound_le _ _)
-    omega
-  have hp := Nat.pow_le_pow_left (Nat.mul_le_mul_right (period M) he) 2
-  have hl := Poly.delay_le r x b z n hz hb
-  refine ⟨_,?_,ht r⟩
-  rw [timeBound]
-  change n ≤ 75*((a.data.length+k+1)*period M)^2 at hn
+  apply (certified M).moves_bound (active M c) r hu hw rfl (b := 336*work (Poly.size c) t)
+  rw [Poly.initial_size]
+  have := Poly.capacity_le (Poly.size c)
+  have := Poly.work_ge (Poly.size c) t
+  have := hk.trans (Poly.bound_le _ _)
   omega
 
 theorem file_time (r : Route) {t : ℕ} {d : Binary.Config Q}

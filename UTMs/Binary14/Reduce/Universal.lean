@@ -1,6 +1,7 @@
 module
 
 public import UTMs.Binary14.Reduce.Decision
+public import UTMs.Binary14.Reduce.ReadBit
 
 /-!
 # A smaller program for the same binary decision
@@ -40,22 +41,10 @@ theorem universal :
       (eval M.step c).map (fun d => d.tape.read) ∧
     (tally r.tm.step (Binary.input .L w)).map readD =
       (eval M.step c).map (fun d => d.tape.read) := by
-  by_cases hh : Halts M.step c
-  · obtain ⟨d,hd⟩ := Part.dom_iff_mem.mp hh
-    obtain ⟨hr,hs⟩ := mem_eval.mp hd
-    obtain ⟨t,ht⟩ := runFor_of_reaches hr
-    obtain ⟨_,_,hb,hk⟩ := Poly.complete M ht hs
-    obtain ⟨hg,he⟩ := measures M c r hw hk
-    have hu := congrArg (Part.map read) hg
-    rw [Part.map_map,Part.map_some,Poly.read_gap] at hu
-    rw [he,Part.map_some,Poly.read_events,Part.eq_some_iff.mpr hd,Part.map_some]
-    simp only [hb] at hu ⊢
-    exact ⟨hu,rfl⟩
-  · have hn := mt (halts M c r hw).mp hh
-    have he := mt (tally_dom r.tm.step (Binary.input .L w)).mp hn
-    rw [Part.eq_none_iff'.mpr hn,Part.eq_none_iff'.mpr he,Part.eq_none_iff'.mpr hh,
-      Part.map_none,Part.map_none,Part.map_none]
-    exact ⟨rfl,rfl⟩
+  apply read_bit M c r w (rules M).scale (halts M c r hw)
+  intro d t ht hs
+  obtain ⟨k,_,hb,hk⟩ := Poly.complete M ht hs
+  exact ⟨k,hb,measures M c r hw hk⟩
 
 omit hw in
 theorem file_universal :
