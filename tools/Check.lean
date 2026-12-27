@@ -30,6 +30,11 @@ open UTMs
 #check Binary14.Observe.events_primrec
 #check Binary14.Observe.sample_primrec
 #check Binary14.Observe.counted_repeated
+#check Binary14.Access.packed_bit
+#check Binary14.Access.program_read
+#check Binary14.Access.first_row
+#check Binary14.Access.length
+#check Binary14.Access.read
 #check Binary14.Result.Example.thirteen
 #check Grill13.universal
 #check Grill13.fixed_program_complete
@@ -55,6 +60,11 @@ open UTMs
 #print axioms Binary14.Observe.events_primrec
 #print axioms Binary14.Observe.sample_primrec
 #print axioms Binary14.Observe.counted_repeated
+#print axioms Binary14.Access.packed_bit
+#print axioms Binary14.Access.program_read
+#print axioms Binary14.Access.first_row
+#print axioms Binary14.Access.length
+#print axioms Binary14.Access.read
 #print axioms Binary14.Result.Example.thirteen
 #print axioms Binary14.Example.sample_steps
 #print axioms Grill13.universal
