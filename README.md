@@ -15,16 +15,18 @@ theorem functional_universality :
 
 The [output compiler](UTMs/Binary14/Result/Universal.lean) works for any finite binary machine and starting configuration. It preserves the binary number under and to the right of the final source head, least significant bit first. For example, Lean [proves](UTMs/Binary14/Result/Example.lean) that a program computing $2n+1$ gives 13 on input 6.
 
-**Try a complete compiled tape.** The [compact compiler](docs/Binary14Compact.md) fits a one-state program in 32 MiB. This example starts on a single 1, moves left and halts with the number 2 under and to the right of the source head.
+**Try a complete compiled tape.** The [packed compiler](docs/Binary14Dense.md) fits this example into 1,882,113 bytes. The simulated machine starts on a single 1, moves left and halts with the number 2 under and to the right of its head.
 
 ```sh
-lake exe tape14 --compact ---1LA 1 --export example.bin
+lake exe tape14 --compact ---1LA 1 --dense --export example.bin
 python3 tools/run_compact14.py example.bin --moves
 ```
 
-The [independent runner](tools/run_compact14.py) uses only the exported file, which occupies 115 MiB plus one byte. It batches operations of the binary queue. Lean proves the exact result on all three tables, including the [final run of 129,287,847,941 ones](UTMs/Binary14/Compact/Example.lean) and [118,602,810,486,822,039,202,253 individual head moves](UTMs/Binary14/Motion/Example.lean). To [calculate these measurements](docs/Binary14Motion.md) without writing a file, use `lake exe tape14 --compact ---1LA 1 --moves 1`.
+The [independent runner](tools/run_compact14.py) uses only the exported file. It batches operations of the binary queue. The example takes 1,580 periods and leaves a run of 2,020,122,629 ones. Use `lake exe tape14 --compact ---1LA 1 --dense --packets 1580 --moves` to reproduce the measurements without the file.
 
-**All twelve tables also support [polynomial-time simulation](docs/Binary14Solo.md).** For a fixed binary source the input size is linear in its tape length. The machine returns the final scanned bit and preserves divergence. The [Lean time bound](UTMs/Binary14/Solo/Bound.lean) counts individual head moves, including cleanup. Try `lake exe tape14 --solo ---1LA 1 --packets 101 --moves` to execute the queue without creating a file.
+**The machine can [run itself from a file](docs/Binary14Dense.md#reproduce-the-self-simulation).** On `111010110110011` the reference table visits all 28 entries and halts in 640 steps. Simulating that same computation on the same table takes [13,539,169 queue periods](UTMs/Binary14/Dense/Example.lean). The file occupies 207.5 MiB plus one byte.
+
+**All twelve tables also support [polynomial-time simulation](docs/Binary14Solo.md).** For a fixed binary source the input size is linear in its tape length. The machine returns the final scanned bit and preserves divergence. The [Lean time bound](UTMs/Binary14/Solo/Bound.lean) counts individual head moves, including cleanup. Try `lake exe tape14 --solo ---1LA 1 --dense --packets 101 --moves` to execute the queue without creating a file.
 
 ### Choosing an input format
 
@@ -34,10 +36,13 @@ For the one-step example `---1LA` on `1`, the bit under the final source head is
 |:--|:--|--:|--:|
 | [`--compact ---1LA 1`](docs/Binary14Compact.md) | Number 2 | 120,455,169 | 1,580 |
 | [`--compact ---1LA 1 --reduce`](docs/Binary14Reduce.md) | Number 2 | 60,227,585 | 1,580 |
+| [`--compact ---1LA 1 --dense`](docs/Binary14Dense.md) | Number 2 | 1,882,113 | 1,580 |
 | [`--poly ---1LA 1 --reduce`](docs/Binary14Reduce.md) | Bit 0 | 922,746,881 | 287 |
+| [`--poly ---1LA 1 --dense`](docs/Binary14Dense.md) | Bit 0 | 14,417,921 | 287 |
 | [`--solo ---1LA 1`](docs/Binary14Solo.md) | Bit 0 | 84,672,513 | 101 |
+| [`--solo ---1LA 1 --dense`](docs/Binary14Dense.md) | Bit 0 | 2,646,017 | 101 |
 
-The [single-packet format](docs/Binary14Solo.md) uses each record for both storage and timing. It includes [alphabet reduction](docs/Binary14Reduce.md). For a [live view of the entire simulated tape](docs/Binary14Readback.md), use `--poly` without `--reduce`.
+The [single-packet format](docs/Binary14Solo.md) uses each record for both storage and timing. It includes [alphabet reduction](docs/Binary14Reduce.md). The [packed layout](docs/Binary14Dense.md#one-bit-plane-for-each-signal) stores one bit from each label in a shared row. For any given four-position rule table, Lean [proves](UTMs/Binary14/Dense/Size.lean) it uses at most one sixteenth of the program and payload cells. For a [live view of the entire simulated tape](docs/Binary14Readback.md), use `--poly` without either compression option.
 
 **Only one repetition count needs to change.** Lean [defines three fixed binary strings](UTMs/Binary14/Fixed/Words.lean) $u,v,w$ and [proves](UTMs/Binary14/Fixed/Universal.lean) that all three variants compute every partial recursive function on inputs $uv^kw$. A primitive recursive map takes a program index and argument to $k$. Halting on these inputs is recursively enumerable complete as a predicate of $k$. [Six copies halt and seven run forever](docs/Binary14Fixed.md).
 
@@ -89,7 +94,7 @@ The program cycles through integers $k$. Each integer consumes a bit from a queu
 * [`Binary14.simulates` and `Binary14.universal`](UTMs/Binary14/Universal.lean) relate the source to the fixed transition table at source step boundaries. Each continuing step takes a finite positive number of target transitions. A source halt permits finite cleanup.
 * The [fixed-program theorem](UTMs/Binary14/Completeness.lean) and [input theorem](UTMs/Binary14/Input.lean) prove RE-completeness both with a fixed program and under the leftmost input convention.
 
-For one source state, the [compact compiler](UTMs/Binary14/Compact/Size.lean) reduces the program from the $2^{91}$ cells of the [halting compiler](UTMs/Binary14/Size.lean) and the [first output compiler](UTMs/Binary14/Result/Size.lean) to $2^{28}$ cells. Data size still depends on the values of the two binary stacks. The 429-step example uses the queue interpreter directly.
+For one source state, the [compact compiler](UTMs/Binary14/Compact/Size.lean) reduces the program from the $2^{91}$ cells of the [halting compiler](UTMs/Binary14/Size.lean) and the [first output compiler](UTMs/Binary14/Result/Size.lean) to $2^{28}$ cells. Lean [checks the exact 118,602,810,486,822,039,202,253 head moves](UTMs/Binary14/Motion/Example.lean) for the [original compact example](docs/Binary14Motion.md). Data size still depends on the values of the two binary stacks. The 429-step example uses the queue interpreter directly.
 
 You can [inspect any cell of the output compiler's tape](docs/Binary14Access.md) without expanding it. For example, `lake exe tape14 ---1RA 1 delimiter-8:12` prints `101010110111` across the program boundary. Lean [proves](UTMs/Binary14/Access/Input.lean) that the reader gives the same length and every bit of the full input.
 
@@ -151,7 +156,7 @@ lake --wfail build
 
 Inspect the table, theorem statements and axiom dependencies with `lake env lean tools/Check.lean`. Run `lake check --paranoid` to export the project and replay the proof with the bundled checkers on a system supporting Bubblewrap. The main theorems use only `propext`, `Classical.choice` and `Quot.sound`.
 
-Run `lake exe tape14 --check` to test the tape reader, fixed input format, compact byte writer and decision compiler. Run `python3 tools/check_solo14.py` to check the four-pass scans and three complete files. Run `python3 tools/check_reduce14.py` to rebuild the reduced programs and check their binary files. Run `python3 tools/check_poly14.py` to compare polynomial-time simulations with an independent packet interpreter. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Run `python3 tools/check_runner.py` to compare bounded runs with a separate simulator and `python3 tools/check_motion14.py` to verify head movement counts. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
+Run `lake exe tape14 --check` to test the tape reader, fixed input format, compact byte writer and decision compiler. Run `python3 tools/check_dense14.py --long` to compare nine short files and the full self-simulation against an independent reconstruction. Run `python3 tools/check_solo14.py` to check the four-pass scans and three complete files. Run `python3 tools/check_reduce14.py` to rebuild the reduced programs and check their binary files. Run `python3 tools/check_poly14.py` to compare polynomial-time simulations with an independent packet interpreter. Run `python3 tools/check_compact14.py --more` to generate and verify three complete binary files. Run `python3 tools/check_runner.py` to compare bounded runs with a separate simulator and `python3 tools/check_motion14.py` to verify head movement counts. For additional finite tests, run `python3 tools/check_binary14.py` to simulate short programs on an otherwise blank tape and check the compiler layers. Run `python3 tools/check_output.py` to compare direct source runs with execution of their compiled packet programs.
 
 ## Credits
 

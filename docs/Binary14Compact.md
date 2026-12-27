@@ -7,7 +7,9 @@ markers and final blank. The [Lean proof](../UTMs/Binary14/Compact/Padding.lean)
 covers every finite binary source machine and every starting configuration,
 including programs that run forever.
 
-For this example the [reduced compiler](Binary14Reduce.md) cuts the program and queue sizes in half.
+For this example the [reduced compiler](Binary14Reduce.md) cuts the
+program and queue sizes in half. The [packed layout](Binary14Dense.md)
+fits the complete input into 1,882,113 bytes with `--dense`.
 
 ## Try it
 
@@ -35,9 +37,9 @@ Answer  2
 The [Python interpreter](../tools/run_compact14.py) knows only the file.
 It recovers the cyclic program, then operates directly on the packed
 binary queue. Each period consumes 81,788,928 physical bits. The interpreter
-reuses groups of short runs after checking their input bits on each
-period. It represents the long runs by byte strings and shares them
-between queue fragments. The final partial period reaches a deletion from
+[reuses groups of runs](Binary14Dense.md#how-the-file-interpreter-batches-runs)
+with the same input bits. It represents long runs by their length and
+repeated pattern. The final partial period reaches a deletion from
 the empty queue. D0 counts how often the physical machine executes D on
 0, including that final attempt. Each event takes many head movements.
 

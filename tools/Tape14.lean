@@ -4,7 +4,7 @@ import UTMs.Binary14.Result.Run
 import UTMs.Binary14.Motion.Run
 import UTMs.Binary14.Readback.Last
 import UTMs.Binary14.Reduce.Execute
-import UTMs.Binary14.Solo.Packets
+import UTMs.Binary14.Dense.Run
 
 /-! Inspect a tape window, run a source, or export a compact binary input. -/
 
@@ -365,6 +365,25 @@ def solo (s : Source) : Reduced :=
   ⟨T.size,p.last+1,(p.rules T).scale,count,
     fun _ => p.image T (Solo.initial s.machine s.config) 0⟩
 
+def denseNumeric (s : Source) : Reduced :=
+  let T := Compact.target s.machine
+  let p := Reduce.Numeric.plan s.machine
+  let b := Dense.book (p.rules T)
+  let a := b.shape.scale
+  let n := Compact.letters s.config
+  let g := Compact.bias (2^a) n
+  let q := Compact.phase s.config.tape.read
+  ⟨T.size,p.last+1,a,Dense.length a g (4*n) q,
+    fun _ => b.layout g q (Dense.Numeric.data s.machine s.config b)⟩
+
+def denseDecision {Q α : Type} {M : Binary.Machine Q} (D : Dense.Decision M α)
+    (c : Binary.Config Q) : Reduced :=
+  let T := D.rules
+  let b := Dense.book T
+  let a := b.shape.scale
+  ⟨D.table.size,T.size,a,Dense.length a 0 (D.initial c).data.length 0,
+    fun _ => b.layout 0 0 (b.pack ((D.start c).data.map (Dense.mark T)))⟩
+
 inductive Mode where
   | numerical | decision | solo
 
@@ -399,24 +418,30 @@ def showPackets (r : Reduce.Report) (poly : Bool) : IO Unit := do
   IO.println s!"{label}  {r.output}"
   if let some n := r.moves then IO.println s!"Target head moves  {n}"
 
-def measureReduced (s : Source) (mode : Mode) (limit : Nat) (moves : Bool) : IO Unit := do
-  let v := match mode with
-    | .numerical => Reduce.Numeric.packets s.machine s.config limit moves
-    | .decision => Reduce.Decision.packets s.machine s.config limit moves
-    | .solo => Solo.packets s.machine s.config limit moves
+def measureReduced (s : Source) (mode : Mode) (dense : Bool) (limit : Nat) (moves : Bool) : IO Unit := do
+  let v := match dense,mode with
+    | false,.numerical => Reduce.Numeric.packets s.machine s.config limit moves
+    | false,.decision => Reduce.Decision.packets s.machine s.config limit moves
+    | false,.solo => Solo.packets s.machine s.config limit moves
+    | true,.numerical => Dense.Numeric.packets s.machine s.config limit moves
+    | true,.decision => (Dense.poly s.machine).packets s.config limit moves
+    | true,.solo => (Dense.solo s.machine).packets s.config limit moves
   match v with
   | none => packetLimit limit
   | some report => showPackets report mode.returnsBit
 
-def reduced (s : Source) (mode : Mode) (args : List String) : IO Unit := do
+def reduced (s : Source) (mode : Mode) (args : List String) (dense := false) : IO Unit := do
   match args with
-  | ["--packets", limit] => measureReduced s mode (← readNat limit) false
-  | ["--packets", limit, "--moves"] => measureReduced s mode (← readNat limit) true
+  | ["--packets", limit] => measureReduced s mode dense (← readNat limit) false
+  | ["--packets", limit, "--moves"] => measureReduced s mode dense (← readNat limit) true
   | _ =>
-    let a := match mode with
-      | .numerical => numerical s
-      | .decision => decision s
-      | .solo => solo s
+    let a := match dense,mode with
+      | false,.numerical => numerical s
+      | false,.decision => decision s
+      | false,.solo => solo s
+      | true,.numerical => denseNumeric s
+      | true,.decision => denseDecision (Dense.poly s.machine) s.config
+      | true,.solo => denseDecision (Dense.solo s.machine) s.config
     match args with
     | [] => showReduced a
     | ["--export", path] => showReduced a; writeTape a.cells a.make path 1024
@@ -531,6 +556,25 @@ def checkSolo : IO Unit := do
     throw (IO.userError "Incorrect single-record measurements.")
   IO.println "Four-pass scans, reduced program, final bit and head moves verified"
 
+def checkDense : IO Unit := do
+  let s ← parseSource "---1LA" "1"
+  let a := denseNumeric s
+  let b := denseDecision (Dense.poly s.machine) s.config
+  let d := denseDecision (Dense.solo s.machine) s.config
+  unless a.cells == 15056903 && b.cells == 115343365 && d.cells == 21168133 do
+    throw (IO.userError "Unexpected dense file sizes.")
+  let some x := Dense.Numeric.packets s.machine s.config 1580 true |
+    throw (IO.userError "Incomplete dense numerical run.")
+  let some y := (Dense.poly s.machine).packets s.config 287 true |
+    throw (IO.userError "Incomplete dense parity run.")
+  let some z := (Dense.solo s.machine).packets s.config 101 true |
+    throw (IO.userError "Incomplete dense four-pass run.")
+  unless x == ⟨1580,2020122629,3314458625,2,some 28955789104514013841⟩ &&
+      y == ⟨287,2941845507,4822728705,0,some 61399042613804583715⟩ &&
+      z == ⟨101,260063235,425541633,0,some 483794303789559479⟩ do
+    throw (IO.userError "Unexpected dense measurements.")
+  IO.println "Dense programs, both output conventions and all three halt times verified"
+
 def check : IO Unit := do
   checkMasks
   let seek := (← parseSource "---1RA" "1").input
@@ -558,14 +602,15 @@ def check : IO Unit := do
   checkPoly
   checkReduced
   checkSolo
+  checkDense
 
 def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --compact TABLE TAPE [--export FILE [MAX_MiB]]\n\
   lake exe tape14 --poly TABLE TAPE [--run LIMIT | --packets LIMIT [--moves]]\n\
   lake exe tape14 --poly TABLE TAPE [--at STEP | --observe STEP | --record LIMIT]\n\
-  lake exe tape14 --compact TABLE TAPE --reduce [--run LIMIT | --packets LIMIT [--moves] | --export FILE [MAX_MiB]]\n\
-  lake exe tape14 --poly TABLE TAPE --reduce [--run LIMIT | --packets LIMIT [--moves] | --export FILE [MAX_MiB]]\n\
-  lake exe tape14 --solo TABLE TAPE [--run LIMIT | --packets LIMIT [--moves] | --export FILE [MAX_MiB]]\n\
+  lake exe tape14 --compact TABLE TAPE (--reduce | --dense) [--run LIMIT | --packets LIMIT [--moves] | --export FILE [MAX_MiB]]\n\
+  lake exe tape14 --poly TABLE TAPE (--reduce | --dense) [--run LIMIT | --packets LIMIT [--moves] | --export FILE [MAX_MiB]]\n\
+  lake exe tape14 --solo TABLE TAPE [--dense] [--run LIMIT | --packets LIMIT [--moves] | --export FILE [MAX_MiB]]\n\
   lake exe tape14 --fixed COPIES [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --wrap WORD [OFFSET[:COUNT] ...]\n\
   lake exe tape14 --from-events COUNT\n\
@@ -583,6 +628,7 @@ def usage := "lake exe tape14 TABLE TAPE [OFFSET[:COUNT] ...]\n\
   Use --moves LIMIT in place of --run LIMIT to also count individual head moves on halt.\n\
   --export writes a new file, up to 1024 MiB by default. --read-compact GAP decodes the answer.\n\
   --reduce removes unreachable labels and merges equivalent packet instructions.\n\
+  --dense uses alphabet reduction and stores the lookup table in bit planes.\n\
   --solo uses one packet per record and returns the final scanned bit.\n\
   --poly uses the polynomial-time compiler and returns the final scanned bit.\n\
   --at predicts a source checkpoint. --observe reads it by executing the packet queue.\n\
@@ -597,6 +643,12 @@ def main (args : List String) : IO UInt32 := do
     match args with
     | ["--check"] => Tape14.check
     | ["--help"] => IO.println Tape14.usage
+    | "--poly" :: table :: tape :: "--dense" :: rest =>
+      Tape14.reduced (← Tape14.parseSource table tape) .decision rest true
+    | "--compact" :: table :: tape :: "--dense" :: rest =>
+      Tape14.reduced (← Tape14.parseSource table tape) .numerical rest true
+    | "--solo" :: table :: tape :: "--dense" :: rest =>
+      Tape14.reduced (← Tape14.parseSource table tape) .solo rest true
     | "--poly" :: table :: tape :: "--reduce" :: rest =>
       Tape14.reduced (← Tape14.parseSource table tape) .decision rest
     | "--compact" :: table :: tape :: "--reduce" :: rest =>

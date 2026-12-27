@@ -2,15 +2,14 @@
 
 Needs Python 3.9 or later and enabled assertions. The only input to
 the interpreter is the binary file. A gap of two ones selects the
-decision decoder. It uses no source machine, counter
-rules, lookup table or predicted number of steps. It decodes the program
-and applies the binary queue rule, batching full periods of runs. See
-docs/Binary14Compact.md for the batching conditions checked at runtime.
+decision decoder. The interpreter decodes the program and applies the
+binary queue rule, batching full periods of runs. No source machine,
+counter rules, lookup table or predicted number of steps are required.
+See docs/Binary14Dense.md for the conditions checked at runtime.
 """
 from argparse import ArgumentParser
 from collections import deque
 from dataclasses import dataclass
-from functools import cache
 from pathlib import Path
 import re
 
@@ -81,42 +80,6 @@ def load_data(file):
     return marker-1, data
 
 
-class Queue:
-    """FIFO of bit strings with byte-aligned fragment boundaries."""
-    def __init__(self, data):
-        self.size = 0
-        self.parts = deque()
-        self.put(data)
-
-    def put(self, data):
-        if data:
-            self.parts.append(memoryview(data))
-            self.size += len(data)
-
-    def pop(self, n, lo, hi):
-        """Remove n bytes, retaining only those needed for nonempty runs."""
-        assert 0 <= lo < hi <= n <= self.size
-        self.size -= n
-        i = 0
-        window = bytearray()
-        while i < n:
-            part = self.parts.popleft()
-            end = i+len(part)
-            if i < hi and lo < end:
-                window.extend(part[max(0, lo-i):hi-i])
-            if end > n:
-                self.parts.appendleft(part[n-i:])
-            i = end
-        assert len(window) == hi-lo
-        return window
-
-
-@cache
-def pulse(b, k):
-    assert k % 8 == 0
-    return b'\xaa'*(k//4) if b else b'\xff'*(k//8)
-
-
 @dataclass
 class Writes:
     """Track ones, zeros, and pairs of a zero followed later by a one."""
@@ -152,90 +115,172 @@ def zero_bits(data):
     return sum(data.translate(bytes(8-bin(i).count('1') for i in range(256))))
 
 
-class Period:
-    """Keep long runs as branches. Group consecutive short runs.
+class Fragment:
+    """Bits printed by a group of runs. Long runs are kept symbolically."""
+    __slots__ = ('bits', 'written', 'length')
 
-    Short runs in these programs read 0 at even sites and 1 at odd
-    sites. Check this on *every* period before reusing a group. No
-    assumption about the queue is needed at sites with no A commands.
+    def __init__(self, ops, mask):
+        writes = Writes()
+        bits = 0
+        for offset, k in ops:
+            b = (mask >> offset) & 1
+            if len(ops) == 1:
+                bits = None
+            else:
+                value = ((1 << (2*k))-1)//3*2 if b else (1 << k)-1
+                bits |= value << (writes.ones+writes.zeros)
+            writes.add_run(b, k)
+        self.bits = bits
+        self.written = writes
+        self.length = writes.ones+writes.zeros
+
+    def read(self, i, n):
+        """Read n bits at local offset i, least significant bit first."""
+        if self.bits is not None:
+            return (self.bits >> i) & ((1 << n)-1)
+        if self.written.zeros == 0:
+            return (1 << n)-1
+        # A run on 1 prints 01 repeatedly. Shift 0101... by the
+        # parity of the fragment offset and mask to the requested width.
+        pattern = ((1 << (2*((n+1)//2)))-1)//3
+        return (pattern << (1-i%2)) & ((1 << n)-1)
+
+
+class Block:
+    """Exactly the input positions at which a group of runs can see a bit."""
+    def __init__(self, ops):
+        self.offset = ops[0][0]
+        self.width = ops[-1][0]-self.offset+1
+        self.ops = [(i-self.offset, k) for i, k in ops]
+        self.mask = sum(1 << i for i, _ in self.ops)
+        self.cache = {}
+
+    def emit(self, bits):
+        key = bits & self.mask
+        word = self.cache.get(key)
+        if word is None:
+            word = self.cache[key] = Fragment(self.ops, key)
+        return word
+
+
+class Response:
+    """All emitted data and physical timing for one distinct input."""
+    def __init__(self, words):
+        self.words = words
+        self.written = Writes()
+        for word in self.words:
+            self.written.append(word.written)
+        self.length = self.written.ones+self.written.zeros
+        self.transitions = {}
+
+
+class Period:
+    """Memoize the effect of a period using only positions that can affect it.
+
+    A full period consumes one bit per D. Its output depends only on
+    the bits read by nonempty runs of A commands. Each complete group of
+    that many input bits is represented by its response. A shorter tail
+    is allowed only if none of its positions is read by an A command.
     """
     def __init__(self, raw):
         self.events = len(raw)
         self.bits = raw.count('1')
         assert self.bits % 8 == 0
-        self.parts = []
-        self.first = self.bits
-        mask = bytearray()
-        group = bytearray()
-        written = Writes()
-        tail = left = 0
+        self.blocks = []
+        self.responses = {}
+        # Bound local integer operations. A long run gets a symbolic
+        # fragment of its own. Neither cutoff affects the result.
+        ops = []
+        weight = 0
         for i, k in runs(raw):
-            self.first = min(self.first, i)
-            pos = i//8 - self.first//8
-            if len(mask) <= pos:
-                mask.extend(bytes(pos+1-len(mask)))
-            if k >= 2048:
-                assert left == 0 and k % 8 == 0
-                if group:
-                    self.parts.append((bytes(group), written))
-                    group.clear()
-                    written = Writes()
-                self.parts.append((pos, i%8, k))
-                continue
-            mask[pos] |= 1 << (i%8)
-            # If b = 0 emit k ones, if b = 1 emit k copies of 01.
-            written.add_run(i%2, k)
-            if i%2:
-                tail |= ((4**k-1)//3*2) << left
-                left += 2*k
-            else:
-                tail |= ((1 << k)-1) << left
-                left += k
-            length, left = divmod(left, 8)
-            group.extend((tail & ((1 << (8*length))-1)).to_bytes(length, 'little'))
-            tail >>= 8*length
-        assert left == 0 and mask
-        if group:
-            self.parts.append((bytes(group), written))
-        self.lo = self.first//8
-        self.hi = self.lo+len(mask)
-        self.mask = int.from_bytes(mask, 'little')
-        self.expected = int.from_bytes(bytes(b & 0xaa for b in mask), 'little')
+            if ops and (i-ops[0][0] >= 4096 or weight+k > 8192):
+                self.blocks.append(Block(ops))
+                ops = []
+                weight = 0
+            ops.append((i, k))
+            weight += k
+        if ops:
+            self.blocks.append(Block(ops))
+        assert self.blocks
+        self.first = self.blocks[0].offset
 
-    def advance(self, queue, writes):
-        a = queue.pop(self.bits//8, self.lo, self.hi)
-        assert int.from_bytes(a, 'little') & self.mask == self.expected
-        for part in self.parts:
-            if len(part) == 2:
-                data, written = part
-                queue.put(data)
-                writes.append(written)
-            else:
-                pos, shift, k = part
-                bit = a[pos] >> shift & 1
-                queue.put(pulse(bit, k))
-                writes.add_run(bit, k)
+    def intern(self, words):
+        # A block interns fragments by its exact masked input. Tuples
+        # compare the resulting fragment identities, including order.
+        key = tuple(words)
+        r = self.responses.get(key)
+        if r is None:
+            r = self.responses[key] = Response(key)
+        return r
+
+    def initial(self, data, i):
+        chunks = []
+        for b in self.blocks:
+            k = i+b.offset
+            piece = data[k//8:(k+b.width+7)//8]
+            chunks.append(b.emit(int.from_bytes(piece, 'little') >> (k%8)))
+        return self.intern(chunks)
+
+    def decode(self, response, start):
+        """Take only the required bits, even across a fragment boundary."""
+        chunks = []
+        it = iter(response.words)
+        word = next(it)
+        pos = 0
+        for b in self.blocks:
+            x = start+b.offset
+            assert x >= 0
+            remaining = b.width
+            value = 0
+            while remaining:
+                while x >= pos+word.length:
+                    pos += word.length
+                    word = next(it)
+                size = min(remaining, pos+word.length-x)
+                value |= word.read(x-pos, size) << (b.width-remaining)
+                x += size
+                remaining -= size
+            chunks.append(b.emit(value))
+        return self.intern(chunks)
+
+    def advance(self, response, tail):
+        # The tail precedes the first A. No live position in the first
+        # new packet depends on the earlier contents of that tail.
+        count, rest = divmod(tail+response.length, self.bits)
+        assert rest < self.first, 'partial output reaches a nonempty run'
+        more = tuple(self.decode(response, j*self.bits-tail) for j in range(count))
+        response.transitions[tail] = rest, more
+        return rest, more
 
     def run(self, gap, data, limit, moves=False):
-        q = Queue(data)
+        cells = 8*len(data)
+        count, tail = divmod(cells, self.bits)
+        assert tail < self.first, 'partial input reaches a nonempty run'
+        view = memoryview(data)
+        todo = deque(self.initial(view, i*self.bits) for i in range(count))
         writes = Writes()
         for t in range(limit+1):
-            if 8*q.size < self.bits:
-                # The remaining cells and the failed deletion must all
-                # lie before the first A. This is the actual halt test.
-                assert 8*q.size < self.first
-                events = self.events*t+8*q.size+1
-                pops = self.bits*t+8*q.size
+            if not todo:
+                # Only a short tail remains. All of its deletions and
+                # the failed deletion precede the program's first A.
+                events = self.events*t+tail+1
+                pops = self.bits*t+tail
                 assert events == writes.ones+pops+1
-                assert pops == 8*len(data)+writes.ones+writes.zeros
+                assert pops == cells+writes.ones+writes.zeros
                 result = t, events, gap+pops+1
                 if moves:
-                    steps = writes.head_moves(self.events, gap, 8*len(data), zero_bits(data))
+                    steps = writes.head_moves(self.events, gap, cells, zero_bits(data))
                     return (*result, steps)
                 return result
-            if t < limit:
-                self.advance(q, writes)
-        return None
+            if t == limit:
+                return None
+            response = todo.popleft()
+            step = response.transitions.get(tail)
+            if step is None:
+                step = self.advance(response, tail)
+            tail, more = step
+            todo.extend(more)
+            writes.append(response.written)
 
 
 def read_answer(gap):

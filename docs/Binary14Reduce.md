@@ -9,6 +9,9 @@ instructions, even for sources with the same number of states.
 The [four-pass compiler](Binary14Solo.md) uses this reduction by
 default. Its clock fits in the tape records themselves.
 
+The [`--dense` option](Binary14Dense.md) includes reduction and also
+packs the lookup table into bit planes.
+
 ## Try it
 
 Here is a numerical example that takes **57.4375 MiB plus one byte**.

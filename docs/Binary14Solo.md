@@ -13,6 +13,10 @@ per record and keeps its clock in a separate row of cells. Here
 The self-simulation of the 640-step example takes 13,539,169 packet
 operations, down from 459,498,145.
 
+Add [`--dense`](Binary14Dense.md) after the tape to pack the program
+and data. This keeps the packet count and reduces the self-simulation
+to 207.5 MiB plus one byte. The examples below use the original layout.
+
 ## Try it
 
 In the first example, A halts on 0. On 1 it leaves the 1 intact and
