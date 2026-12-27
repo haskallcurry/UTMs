@@ -19,3 +19,4 @@ public import UTMs.Binary14.Motion.Example
 public import UTMs.Binary14.Routes.Example
 public import UTMs.Binary14.Poly.Example
 public import UTMs.Binary14.Readback.Example
+public import UTMs.Binary14.Reduce.Example

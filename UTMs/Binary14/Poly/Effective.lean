@@ -53,14 +53,21 @@ theorem data_eq (w : List Bool) :
   simp [Compact.physical,flatMap_assoc,capacity,append_assoc]
   rw [flatMap_replicate,flatMap_replicate]
 
-theorem data_primrec (b : Bool) : Primrec (data M q b) := by
-  have hp : Primrec fun n => (replicate n true).flatMap (fun _ => clock M q b) := by
-    have hr : Primrec fun n => (range n).flatMap (fun _ => clock M q b) :=
-      list_flatMap list_range (const (clock M q b)).to₂
+/-- A fixed header, two possible data blocks and a repeated clock block. -/
+theorem layout_primrec (start timer : List Bool) (record : Bool → List Bool) :
+    Primrec fun xs : List Bool =>
+      start ++ xs.flatMap record ++
+        (replicate (capacity xs.length) true).flatMap (fun _ => timer) := by
+  have hp : Primrec fun n => (replicate n true).flatMap (fun _ => timer) := by
+    have hr : Primrec fun n => (range n).flatMap (fun _ => timer) :=
+      list_flatMap list_range (const timer).to₂
     exact hr.of_eq fun n => by simp [flatMap_def]
   exact list_append.comp (list_append.comp (const _)
-    (list_flatMap .id ((dom_bool (block M q b)).comp snd).to₂))
+    (list_flatMap .id ((dom_bool record).comp snd).to₂))
     (hp.comp (capacity_primrec.comp list_length))
+
+theorem data_primrec (b : Bool) : Primrec (data M q b) :=
+  layout_primrec _ _ _
 
 theorem input_primrec : Primrec fun w => inputWord M (Binary.input q w) := by
   have hh : Primrec fun w : List Bool => w.headD false :=

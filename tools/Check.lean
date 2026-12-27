@@ -84,6 +84,38 @@ open UTMs
 #check Binary14.Poly.Example.by_source
 #check Binary14.Poly.Example.by_packets
 #check Binary14.Poly.Example.self_correct
+#check Binary14.Reduce.Plan.checked
+#check Binary14.Reduce.Plan.Valid.simulates
+#check Binary14.Reduce.Plan.Valid.run
+#check Binary14.Reduce.Plan.Valid.lift
+#check Binary14.Reduce.Plan.Valid.measures
+#check Binary14.Reduce.Plan.Valid.packets_correct
+#check Binary14.Reduce.valid
+#check Binary14.Reduce.depth_le
+#check Binary14.Reduce.Numeric.program_le
+#check Binary14.Reduce.Numeric.exported
+#check Binary14.Reduce.Numeric.exported_size
+#check Binary14.Reduce.Numeric.file_universal
+#check Binary14.Reduce.Numeric.file_primrec
+#check Binary14.Reduce.Numeric.interpreter
+#check Binary14.Reduce.Numeric.run_correct
+#check Binary14.Reduce.Numeric.packets_correct
+#check Binary14.Reduce.Numeric.output
+#check Binary14.Reduce.Decision.word_le
+#check Binary14.Reduce.Decision.file_linear
+#check Binary14.Reduce.Decision.bound_le
+#check Binary14.Reduce.Decision.polynomial
+#check Binary14.Reduce.Decision.file_time
+#check Binary14.Reduce.Decision.exported
+#check Binary14.Reduce.Decision.exported_size
+#check Binary14.Reduce.Decision.file_universal
+#check Binary14.Reduce.Decision.file_primrec
+#check Binary14.Reduce.Decision.run_correct
+#check Binary14.Reduce.Decision.packets_correct
+#check Binary14.Reduce.Decision.output
+#check Binary14.Reduce.Example.two
+#check Binary14.Reduce.Example.bit
+#check Binary14.Reduce.Example.self
 #check Binary14.Result.universal
 #check Binary14.Result.functional_universality
 #check Binary14.Result.shared_interpreter
@@ -206,6 +238,38 @@ open UTMs
 #print axioms Binary14.Poly.Example.by_source
 #print axioms Binary14.Poly.Example.by_packets
 #print axioms Binary14.Poly.Example.self_correct
+#print axioms Binary14.Reduce.Plan.checked
+#print axioms Binary14.Reduce.Plan.Valid.simulates
+#print axioms Binary14.Reduce.Plan.Valid.run
+#print axioms Binary14.Reduce.Plan.Valid.lift
+#print axioms Binary14.Reduce.Plan.Valid.measures
+#print axioms Binary14.Reduce.Plan.Valid.packets_correct
+#print axioms Binary14.Reduce.valid
+#print axioms Binary14.Reduce.depth_le
+#print axioms Binary14.Reduce.Numeric.program_le
+#print axioms Binary14.Reduce.Numeric.exported
+#print axioms Binary14.Reduce.Numeric.exported_size
+#print axioms Binary14.Reduce.Numeric.file_universal
+#print axioms Binary14.Reduce.Numeric.file_primrec
+#print axioms Binary14.Reduce.Numeric.interpreter
+#print axioms Binary14.Reduce.Numeric.run_correct
+#print axioms Binary14.Reduce.Numeric.packets_correct
+#print axioms Binary14.Reduce.Numeric.output
+#print axioms Binary14.Reduce.Decision.word_le
+#print axioms Binary14.Reduce.Decision.file_linear
+#print axioms Binary14.Reduce.Decision.bound_le
+#print axioms Binary14.Reduce.Decision.polynomial
+#print axioms Binary14.Reduce.Decision.file_time
+#print axioms Binary14.Reduce.Decision.exported
+#print axioms Binary14.Reduce.Decision.exported_size
+#print axioms Binary14.Reduce.Decision.file_universal
+#print axioms Binary14.Reduce.Decision.file_primrec
+#print axioms Binary14.Reduce.Decision.run_correct
+#print axioms Binary14.Reduce.Decision.packets_correct
+#print axioms Binary14.Reduce.Decision.output
+#print axioms Binary14.Reduce.Example.two
+#print axioms Binary14.Reduce.Example.bit
+#print axioms Binary14.Reduce.Example.self
 #print axioms Binary14.Result.universal
 #print axioms Binary14.Result.functional_universality
 #print axioms Binary14.Result.shared_interpreter
