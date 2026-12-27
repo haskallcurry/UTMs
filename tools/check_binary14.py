@@ -10,6 +10,7 @@ from collections import deque
 from itertools import product
 from pathlib import Path
 from random import Random
+import json
 import re
 
 
@@ -24,8 +25,12 @@ def read_table(path):
 
 
 def check_sources():
-    # Compare both Markdown copies with the pattern matches in the Lean source.
+    # Compare both Markdown copies and the offline viewer with the Lean source.
     assert TABLE == read_table(ROOT / 'README.md')
+    viewer = (ROOT / 'tools/explore_binary14.html').read_text()
+    rules = json.loads(viewer.split('const rules = ', 1)[1].split(';', 1)[0])
+    assert TABLE == {q: tuple(row) for q, row in rules.items()}
+    assert re.findall(r'<option>(0L[A-Z])</option>', viewer) == ['0LC', '0LL', '0LM']
     source = (ROOT / 'UTMs/Binary14/Machine.lean').read_text()
     rules = re.findall(r'^  \| ([A-Z]), (true|false) => (none|(?:left|right) (?:true|false) [A-Z])$',
                        source, re.M)

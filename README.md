@@ -46,6 +46,8 @@ The [search](docs/Binary14.md#6-reproducing-the-search) also found two interchan
 
 An even shorter input, `111010110110011`, visits **every entry of the table**. All three variants execute 640 transitions before the halt. Lean [checks a visit time for every state and bit](UTMs/Binary14/Coverage.lean).
 
+Download and open the [offline tape explorer](tools/explore_binary14.html) to step through either example. **Compare variants** takes you to the step just after F reads 1. Change the F instruction to see the three possible states, then step once to see them converge. You can also load your own finite input.
+
 ### How it works
 
 The program cycles through integers $k$. Each integer consumes a bit from a queue. On a 0 it appends $1^k$, and on a 1 it appends $(01)^k$. The difference in output lengths shifts where the next bits land. The compiler uses these shifts to select entries of a lookup table and simulate the two children of each Genera Tag production.

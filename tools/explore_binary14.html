@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>14 states, 2 symbols · Tape explorer</title>
+<style>
+:root {
+  --ink:#192c31; --muted:#54686c; --edge:#cdd8d8; --paper:#f6f7f3;
+  --teal:#08665d; --wash:#dff0eb; --gold:#ffcd64;
+  --mono:ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font:16px/1.48 system-ui,sans-serif; color:var(--ink); background:var(--paper);
+}
+* {box-sizing:border-box}
+body {margin:0 auto; max-width:1200px; padding:24px clamp(14px,4vw,48px)}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(22px,3vw,34px); font-weight:690; letter-spacing:-.04em}
+h2 {font-size:1rem}
+header,.row {display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap}
+header {margin-bottom:20px}
+small,.small {font-size:.84rem; color:var(--muted)}
+main {display:grid; grid-template-columns:minmax(0,1fr) 246px; gap:20px; align-items:start}
+section,aside {border-radius:14px; border:1px solid var(--edge); background:#fff; overflow:hidden}
+.pad {padding:18px 22px}
+aside {padding:14px 16px}
+button,input,select {font:inherit; color:inherit; margin:0; accent-color:var(--teal)}
+button,select,input[type=text] {
+  border:1px solid #b9c9c8; background:white; border-radius:7px; padding:7px 11px; font-size:.9rem;
+}
+button,select,input[type=range] {cursor:pointer}
+button {font-weight:550}
+button:disabled {opacity:.48; cursor:default}
+button:hover:enabled, select:hover {border-color:var(--teal); background:#eef8f3}
+:focus-visible {outline:3px solid #a35411; outline-offset:2px}
+.primary,.primary:hover:enabled {background:var(--teal); color:white; border-color:var(--teal)}
+.primary:hover:enabled {background:#064d46}
+code,output,.mono,input[type=text],table button {font-family:var(--mono)}
+code {font-weight:600}
+.controls,.left {display:flex; align-items:center; flex-wrap:wrap; gap:7px}
+label {font-size:.85rem; font-weight:600; display:inline-flex; align-items:center; gap:6px}
+form {display:flex; align-items:center; gap:8px; margin-top:14px}
+input[type=text] {min-width:0; flex:1; font-size:1rem; letter-spacing:.06em}
+#error {color:#963611; font-size:.85rem; margin-top:6px}
+#error:empty {display:none}
+#machine {background:#162e35; color:white; padding:19px 22px 22px}
+#machine small {color:#c3d6d7}
+#status {color:var(--gold); font-weight:650}
+#tape {display:flex; justify-content:center; gap:3px; margin:25px auto 21px; padding-top:10px}
+.cell {font:600 19px/42px var(--mono); width:34px; min-width:30px; text-align:center;
+  border-radius:5px; background:#28434a; position:relative; color:#b9cdd0}
+.one {color:#fff; background:#3c585f}
+.cell small {font:12px var(--mono); position:absolute; top:48px; left:50%; transform:translateX(-50%)}
+.cell.head {background:var(--gold); color:#192c31}
+.cell.head::before {content:""; position:absolute; top:-14px; left:calc(50% - 7px);
+  border:7px solid transparent; border-top:9px solid var(--gold)}
+#action {padding-top:17px; text-align:center; font-size:.94rem}
+#action code {color:var(--gold); margin-right:7px}
+#progress {font-weight:650; font-size:.97rem}
+#slider {width:100%; margin:12px 0 16px; height:18px; display:block}
+#run {min-width:76px}
+#jumps {margin-top:14px}
+.note {border-top:1px solid var(--edge); display:grid; gap:9px; font-size:.9rem; color:var(--muted)}
+#focus {color:var(--ink)}
+table {width:100%; text-align:center; border-spacing:3px; margin:6px 0}
+th {font:600 .85rem var(--mono)}
+thead th {font:500 .8rem system-ui; color:var(--muted)}
+td {padding:0}
+table button {width:100%; padding:4px 0; border-radius:4px; background:#f4f6f5; border-color:transparent}
+table button:disabled {opacity:1; color:#65797c; text-decoration:line-through}
+table button.seen {background:var(--wash); color:var(--teal)}
+table button.active,table button.active:hover:enabled {background:var(--gold); color:var(--ink)}
+footer {margin:14px 0 0}
+@media(max-width:850px) {
+  main {grid-template-columns:1fr}
+  table {max-width:480px; margin:auto}
+  table button {padding:8px 0}
+  .pad, #machine {padding:15px}
+  .cell {font-size:17px}
+}
+@media(max-width:520px) {
+  body {padding-top:14px}
+  header {gap:3px; margin-bottom:12px}
+  .controls button {flex-grow:1}
+  .controls button {padding:8px 7px}
+  #run {min-width:60px}
+  #action {font-size:.82rem}
+  #machine .row {font-size:.88rem}
+  #inputLabel {display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>14 states, 2 symbols</h1>
+  <span class="small">Single tape &nbsp; / &nbsp; blank 0 &nbsp; / &nbsp; start L &nbsp; / &nbsp; halt C0</span>
+</header>
+<main>
+<section aria-label="Tape explorer">
+  <div class="pad">
+    <div class="row">
+      <label>Example
+        <select id="example">
+          <option value="111010110110011">All 28 entries</option>
+          <option value="1010111010101011011010">Queue operations</option>
+          <option value="">Custom tape</option>
+        </select>
+      </label>
+      <label>F reads 1
+        <select id="variant" class="mono">
+          <option>0LC</option><option>0LL</option><option>0LM</option>
+        </select>
+      </label>
+    </div>
+    <form id="form">
+      <label for="word" id="inputLabel">Input</label>
+      <input id="word" type="text" aria-label="Input starting with 1" maxlength="1024" spellcheck="false"
+             autocomplete="off" inputmode="numeric" aria-describedby="error">
+      <button type="submit">Load</button>
+    </form>
+    <p id="error" role="alert"></p>
+  </div>
+  <div id="machine">
+    <div class="row">
+      <b class="mono" id="status"></b>
+      <div class="left"><small>Head</small><output id="position"></output>
+        <small> · D0 count</small><output id="events"></output></div>
+    </div>
+    <div id="tape" role="img"></div>
+    <p id="action"><code id="op"></code><span id="detail"></span></p>
+  </div>
+  <div class="pad">
+    <div class="row">
+      <output id="progress"></output>
+      <span class="small" id="ending"></span>
+    </div>
+    <input id="slider" type="range" min="0" value="0" aria-label="Transition number">
+    <div class="row">
+      <div class="controls">
+        <button id="reset" title="Return to the initial tape">Reset</button>
+        <button id="back" title="Left arrow">Back</button>
+        <button class="primary" id="run">Run</button>
+        <button id="step" title="Right arrow">Step</button>
+        <button id="end">End</button>
+      </div>
+      <label>Speed
+        <select id="speed">
+          <option value="2">2 / s</option>
+          <option value="12">12 / s</option>
+          <option value="60" selected>60 / s</option>
+          <option value="600">600 / s</option>
+        </select>
+      </label>
+    </div>
+    <div class="controls" id="jumps">
+      <button id="event">Next D0</button>
+      <button id="split">Compare variants</button>
+    </div>
+  </div>
+  <div class="pad note">
+    <p id="focus"></p>
+    <p id="guide"></p>
+    <p>Each instruction gives the bit to write, the direction to move and the next state.
+      The gold cell is under the head. Cell 0 holds the first input bit at the start.</p>
+  </div>
+</section>
+<aside>
+  <div class="row">
+    <h2>Table</h2>
+    <output id="coverage" class="small"></output>
+  </div>
+  <table aria-label="Select an instruction to jump to its first visit">
+    <thead><tr><th>State</th><th>Read 0</th><th>Read 1</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="small">Select an entry to jump to its first visit. Green marks visited entries, gold the current one. Crossed entries lie outside this trace.</p>
+</aside>
+</main>
+<footer class="small">Use ← and → to step. The viewer simulates up to 50,000 transitions locally.
+  All three variants have the same head position and tape at each step from L.</footer>
+<script>
+"use strict";
+const rules = {
+  "A":["0RB","1RA"], "B":["0RJ","1RA"], "C":["halt","1LL"], "D":["1RF","1RD"],
+  "F":["0RC","0LC"], "I":["0RJ","1RI"], "J":["1LD","1RI"], "L":["0LM","1LL"],
+  "M":["1LY","1LL"], "U":["0RA","1RV"], "V":["0RU","1RW"], "W":["0RD","1RX"],
+  "X":["1RW","0RU"], "Y":["0RU","1RF"]
+};
+const $ = id => document.getElementById(id);
+const limit = 50000;
+const buttons = new Map();
+for (const state of Object.keys(rules)) {
+  const row = $("rows").insertRow();
+  const heading = document.createElement("th");
+  heading.scope = "row";
+  heading.textContent = state;
+  row.appendChild(heading);
+  for (const bit of [0,1]) {
+    const key = state + bit, button = document.createElement("button");
+    button.onclick = () => seek(first.get(key));
+    buttons.set(key, button);
+    row.insertCell().appendChild(button);
+  }
+}
+
+// Only ones are stored. A step records the old and new bits so moving
+// either way along the trace costs one tape edit per transition.
+function initial(word) {
+  const tape = new Set();
+  for (let i=0; i<word.length; ++i) if (word[i] === "1") tape.add(i);
+  return tape;
+}
+function write(tape, p, bit) {
+  if (bit === "1") tape.add(p);
+  else tape.delete(p);
+}
+function simulate(word, variant) {
+  let state = "L", p = 0, events = 0;
+  const temp = initial(word), trace = [], first = new Map(), marks = [];
+  for (let i=0; ; ++i) {
+    const bit = temp.has(p) ? "1" : "0", key = state + bit;
+    const op = key === "F1" ? variant : rules[state][bit];
+    if (!first.has(key)) first.set(key,i);
+    trace.push({key, bit, op, p, events});
+    if (op === "halt" || i === limit) break;
+    if (key === "D0") { events++; marks.push(i+1); }
+    write(temp,p,op[0]);
+    p += op[1] === "L" ? -1 : 1;
+    state = op[2];
+  }
+  return {trace, first, marks};
+}
+
+let trace, first, marks, tape, input, cursor, last, timer;
+function load(word, time=0) {
+  stop();
+  if (!/^1[01]*$/.test(word)) {
+    $("error").textContent = "Enter a binary word starting with 1. The previous run is still loaded.";
+    return;
+  }
+  $("error").textContent = "";
+  input = word;
+  $("word").value = word;
+  $("example").value = [...$("example").options].some(o => o.value === word) ? word : "";
+  const variant = $("variant").value;
+  ({trace,first,marks} = simulate(word,variant));
+  tape = initial(word);
+  last = trace.length - 1;
+  cursor = 0;
+  $("slider").max = last;
+  $("ending").textContent = trace[last].op === "halt" ? "Halts at " + last : "Viewer limit reached";
+  $("guide").textContent = [
+    "This 15-bit input visits every state and bit, including the halt. Lean checks all 28 entries for each variant.",
+    "The cyclic program uses runs 1, 1, 0, 0, 0, 0. After its first four deletions the queue reads 01, 11, 1 and then empty.",
+    "Custom word. The machine starts in L at the leftmost 1, with zeros elsewhere. Reaching the viewer limit leaves halting undecided."
+  ][$("example").selectedIndex];
+  for (const [k,b] of buttons) {
+    b.textContent = k === "F1" ? variant : rules[k[0]][k[1]];
+    b.disabled = !first.has(k);
+    b.title = first.has(k) ? k + " at step " + first.get(k) : k + " is absent";
+    b.setAttribute("aria-label",b.title + ", " + b.textContent);
+  }
+  seek(time);
+}
+function seek(time, playing=false) {
+  if (!playing) stop();
+  time = Math.max(0,Math.min(time,last));
+  while (cursor < time) {
+    const s = trace[cursor++];
+    write(tape,s.p,s.op[0]);
+  }
+  while (cursor > time) {
+    const s = trace[--cursor];
+    write(tape,s.p,s.bit);
+  }
+  if (cursor === last) stop();
+  render();
+}
+function renderTape() {
+  const center = trace[cursor].p, strip = $("tape");
+  const radius = Math.max(1, Math.floor((strip.clientWidth-34)/74));
+  const digits = [];
+  strip.replaceChildren();
+  for (let i=center-radius; i<=center+radius; ++i) {
+    const cell = document.createElement("div"), n = document.createElement("small");
+    cell.className = "cell" + (tape.has(i) ? " one" : "") + (i === center ? " head" : "");
+    cell.textContent = tape.has(i) ? "1" : "0";
+    digits.push(cell.textContent);
+    n.textContent = i;
+    if (Math.abs(center) > 970 && (i-center)%2) n.hidden = true;
+    cell.appendChild(n);
+    strip.appendChild(cell);
+  }
+  strip.setAttribute("aria-label","Cells " + (center-radius) + " to " + (center+radius) + ", " + digits.join(" "));
+}
+function render() {
+  const {key,p,bit,op,events} = trace[cursor], halt = op === "halt";
+  $("status").textContent = halt ? "Halted · C0" : key[0] + " reads " + bit;
+  $("position").textContent = p;
+  $("events").textContent = events;
+  $("op").textContent = op;
+  $("detail").textContent = halt ? "No transition is defined." :
+    "Write " + op[0] + ", move " + (op[1]==="L" ? "left" : "right") + ", enter " + op[2] + ".";
+  $("progress").textContent = "Step " + cursor;
+  $("slider").value = cursor;
+  $("reset").disabled = $("back").disabled = cursor === 0;
+  $("step").disabled = $("end").disabled = cursor === last;
+  $("event").disabled = events === marks.length;
+  $("split").disabled = !first.has("F1") || first.get("F1") >= last;
+  $("run").textContent = timer ? "Pause" : cursor === last ? "Replay" : "Run";
+  let visited = 0;
+  for (const [k,b] of buttons) {
+    const seen = first.get(k) <= cursor;
+    if (seen) visited++;
+    b.className = k === key ? "active" : seen ? "seen" : "";
+  }
+  $("coverage").textContent = visited + " / 28 visited";
+  const prev = trace[cursor-1];
+  $("focus").textContent =
+    prev?.key === "F1" ? "Change the F instruction above. The three variants are now in C, L and M respectively. All see 1 and take the same 1LL step." :
+    prev?.key === "D0" ? "D just wrote 1 and moved right into F. Each command of an encoded queue program gives one such event." :
+    halt ? "C reads zero. The machine stops without writing or moving." :
+    "Compare variants jumps to the first step after F reads 1. Next D0 stops just after D reads 0.";
+  renderTape();
+}
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  $("run").textContent = cursor === last ? "Replay" : "Run";
+}
+function run() {
+  if (timer) { stop(); return; }
+  if (cursor === last) seek(0);
+  const speed = +$("speed").value, delta = Math.ceil(speed/60);
+  timer = setInterval(() => seek(cursor+delta,true), 1000*delta/speed);
+  $("run").textContent = "Pause";
+}
+$("run").onclick = run;
+$("speed").onchange = () => { if (timer) { stop(); run(); } };
+$("reset").onclick = () => seek(0);
+$("end").onclick = () => seek(last);
+$("step").onclick = () => seek(cursor+1);
+$("back").onclick = () => seek(cursor-1);
+$("slider").oninput = e => seek(+e.target.value);
+$("event").onclick = () => seek(marks[trace[cursor].events]);
+$("split").onclick = () => seek(first.get("F1")+1);
+$("variant").onchange = () => load(input,cursor);
+$("example").onchange = e => {
+  if (e.target.value) load(e.target.value);
+  else { stop(); $("word").select(); }
+};
+$("form").onsubmit = e => { e.preventDefault(); load($("word").value.trim()); };
+document.addEventListener("keydown",e => {
+  if (e.target.matches("input,select") || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    seek(cursor + (e.key === "ArrowLeft" ? -1 : 1));
+  }
+});
+load($("example").options[0].value);
+window.addEventListener("resize",renderTape);
+</script>
+</body>
+</html>
