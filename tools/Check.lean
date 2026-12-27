@@ -437,3 +437,33 @@ open UTMs
 #print axioms Binary14.Boundary.poly_polynomial
 #print axioms Binary14.Boundary.Example.exact_time
 #print axioms Binary14.Boundary.Example.visits
+
+#print FourFive.table
+#print FourFive.start
+#print FourFive.compute
+#print FourFive.measure
+#check FourFive.dimensions
+#check FourFive.halting_instruction
+#check FourFive.no_blank
+#check FourFive.simulates
+#check FourFive.halts_iff
+#check FourFive.universal
+#check FourFive.word_primrec
+#check FourFive.interpreter
+#check FourFive.functional_universality
+#check FourFive.words_complete
+#check FourFive.halting_undecidable
+#check FourFive.Example.exact_time
+#print axioms FourFive.dimensions
+#print axioms FourFive.halting_instruction
+#print axioms FourFive.clean
+#print axioms FourFive.simulates
+#print axioms FourFive.halts_iff
+#print axioms FourFive.universal
+#print axioms FourFive.word_primrec
+#print axioms FourFive.interpreter
+#print axioms FourFive.functional_universality
+#print axioms FourFive.words_complete
+#print axioms FourFive.halting_undecidable
+#print axioms FourFive.Example.visits
+#print axioms FourFive.Example.exact_time
