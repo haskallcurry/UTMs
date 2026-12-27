@@ -70,23 +70,39 @@ theorem middle_primrec (q : Q) (f : Binary.Letter Q → List Bool) :
     (list_append.comp (const _) ((repeat_block _ _).comp (Binary.number_primrec.comp list_tail)))
     (const _)
 
-theorem inputWord_primrec (q : Q) :
-    Primrec fun w => inputWord M (Binary.input q w) := by
+omit [DecidableEq Q] in
+theorem initial_size_primrec (q : Q) :
+    Primrec fun w => (initial (Binary.input q w)).length := by
   have hm : Primrec fun w => (Binary.middle (Binary.input q w)).length :=
     (nat_add.comp (Binary.number_primrec.comp list_tail) (const 2)).of_eq
       fun _ => (middle_length _ _).symm
-  have hi : Primrec fun w => (initial (Binary.input q w)).length :=
-    (pow_two.comp (ceiling_log_two.comp hm)).of_eq fun _ => (initial_length _).symm
-  have hg := nat_add.comp (nat_mul.comp (const (target M).cells) (nat_mul.comp (const 496) hi))
-    (const 2)
+  exact (pow_two.comp (ceiling_log_two.comp hm)).of_eq fun _ => (initial_length _).symm
+
+omit [DecidableEq Q] in
+theorem padded_primrec (q : Q) (block : Binary.Letter Q → List Bool) (pad : Bool → List Bool) :
+    Primrec fun w =>
+      let c := Binary.input q w
+      (Binary.middle c).flatMap block ++
+      (replicate ((initial c).length - (Binary.middle c).length) dummy).flatMap block ++
+      pad c.tape.read := by
+  have hm : Primrec fun w => (Binary.middle (Binary.input q w)).length :=
+    (nat_add.comp (Binary.number_primrec.comp list_tail) (const 2)).of_eq
+      fun _ => (middle_length _ _).symm
   have hh : Primrec fun w : List Bool => w.headD false :=
     (option_getD.comp list_head? (const false)).of_eq fun _ => headD_eq_head?_getD.symm
+  exact list_append.comp
+    (list_append.comp (middle_primrec q block)
+      ((repeat_block dummy block).comp (nat_sub.comp (initial_size_primrec q) hm)))
+    ((dom_bool pad).comp hh)
+
+theorem inputWord_primrec (q : Q) :
+    Primrec fun w => inputWord M (Binary.input q w) := by
+  have hi := initial_size_primrec q
+  have hg := nat_add.comp (nat_mul.comp (const (target M).cells) (nat_mul.comp (const 496) hi))
+    (const 2)
   have hp : Primrec fun w => Encoding.payload (target M)
       (state (Binary.input q w).tape.read (initial (Binary.input q w))) :=
-    (list_append.comp
-      (list_append.comp (middle_primrec q (encodeLetter M))
-        ((repeat_block dummy (encodeLetter M)).comp (nat_sub.comp hi hm)))
-      ((dom_bool (padBits M)).comp hh)).of_eq fun _ => (payload_layout M _).symm
+    (padded_primrec q (encodeLetter M) (padBits M)).of_eq fun _ => (payload_layout M _).symm
   exact list_append.comp (const (pairs (Encoding.program (target M))))
     (list_cons.comp (const false) (queue_primrec.comp hg hp))
 

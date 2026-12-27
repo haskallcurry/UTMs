@@ -85,20 +85,28 @@ theorem second_child (c : Binary.Config Q) (h : M.fetch c ≠ none) :
   unfold Binary.Machine.fetch at ht
   simp [grammar, children, output, ht]
 
-variable [DecidableEq Q]
+/-- A packet implementation is specified by one exact generation and its cost.
+The four-position and eighteen-position constructions use the same source proof. -/
+def Generates {β : Type} (tick : β → Option β) (load : Bool → Entries Q → β) (unit : ℕ) :=
+  ∀ (es : Entries Q) (p : Bool), stop ∉ letters es →
+    runFor tick (unit*es.length) (load p es) =
+      some (load (Genera.advance (grammar M) p (letters es)) (next M p es))
 
-def target := table (grammar M) mark
+namespace Generates
+
+variable {M} {β : Type} {tick : β → Option β} {load : Bool → Entries Q → β} {unit : ℕ}
+    (gen : Generates M tick load unit)
+include gen
 
 theorem advance (hs : Shape xs a es) (hr : Produces M p xs zs q) (hn : stop ∉ xs) :
-    runFor (target M).tick (496*es.length) (state p es) = some (state q (next M p es)) := by
-  have h := generation (grammar M) mark es p (hs.no_stop hn)
-  rw [advance_clean, hs.clean_eq, hr.phase] at h
-  exact h
+    runFor tick (unit*es.length) (load p es) = some (load q (next M p es)) := by
+  have h := gen es p (hs.no_stop hn)
+  rwa [advance_clean, hs.clean_eq, hr.phase] at h
 
-theorem simulate_one {c c' : Binary.Config Q} (hs : Ready c es) (h : M.step c = some c') :
+theorem step {c c' : Binary.Config Q} (hs : Ready c es) (h : M.step c = some c') :
     ∃ ys, Ready c' ys ∧ ys.length = 8*es.length ∧
-      runFor (target M).tick (3472*es.length) (state c.tape.read es) =
-        some (state c'.tape.read ys) := by
+      runFor tick (7*unit*es.length) (load c.tape.read es) =
+        some (load c'.tape.read ys) := by
   have hf : M.fetch c ≠ none := Option.ne_none_iff_exists'.mpr
     (by obtain ⟨_, hx, _⟩ := Option.map_eq_some_iff.mp h; exact ⟨_, hx⟩)
   have h₁ := second_generation M c hf
@@ -107,15 +115,36 @@ theorem simulate_one {c c' : Binary.Config Q} (hs : Ready c es) (h : M.step c = 
   have s₁ := produce M hs h₁ (second_child M c hf)
   have s₂ := produce M s₁ h₂ (b := main c.state c.tape.read header) rfl
   have s₃ := produce M s₂ h₃ (first_child M h)
-  have r₁ := advance M hs h₁ (middle_no_stop c)
-  have r₂ := advance M s₁ h₂ (finalWord_no_stop c)
-  have r₃ := advance M s₂ h₃ (initial_no_stop c)
+  have r₁ := gen.advance hs h₁ (middle_no_stop c)
+  have r₂ := gen.advance s₁ h₂ (finalWord_no_stop c)
+  have r₃ := gen.advance s₂ h₃ (initial_no_stop c)
   let u := next M c.tape.read es
   let v := next M c.tape.read u
   refine ⟨_, s₃, ?_, ?_⟩
   · simp only [next_length]; omega
-  · have he : 3472*es.length = 496*es.length + (496*u.length + 496*v.length) := by
-      simp only [u, v, next_length]; omega
+  · have he : 7*unit*es.length = unit*es.length + (unit*u.length + unit*v.length) := by
+      simp only [u, v, next_length, Nat.mul_assoc]
+      rw [Nat.mul_left_comm unit 2, Nat.mul_left_comm unit 2, Nat.mul_left_comm unit 2]
+      omega
     rw [he, runFor_add, r₁, Option.bind_some, runFor_add, r₂, Option.bind_some, r₃]
+
+end Generates
+
+variable [DecidableEq Q]
+
+def target := table (grammar M) mark
+
+theorem generates : Generates M (target M).tick state 496 :=
+  generation (grammar M) mark
+
+theorem advance (hs : Shape xs a es) (hr : Produces M p xs zs q) (hn : stop ∉ xs) :
+    runFor (target M).tick (496*es.length) (state p es) = some (state q (next M p es)) :=
+  (generates M).advance hs hr hn
+
+theorem simulate_one {c c' : Binary.Config Q} (hs : Ready c es) (h : M.step c = some c') :
+    ∃ ys, Ready c' ys ∧ ys.length = 8*es.length ∧
+      runFor (target M).tick (3472*es.length) (state c.tape.read es) =
+        some (state c'.tape.read ys) :=
+  (generates M).step hs h
 
 end UTMs.Binary14.Result

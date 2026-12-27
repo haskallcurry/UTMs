@@ -64,13 +64,18 @@ theorem short_next (p : Bool) (hs : Ready c es) : Short (next M p es) := by
     rcases hm with ((rfl | ⟨_, rfl⟩) | ⟨_, rfl⟩) | rfl <;> rfl
   · rw [not_real h]; rfl
 
-variable [DecidableEq Q]
-
-theorem simulate_stop (hs : Ready c es) (hh : M.fetch c = none) :
-    runFor (target M).tick (1216*es.length + answer c) (state c.tape.read es) =
-      some ⟨17, []⟩ := by
+theorem Generates.finish {M : Binary.Machine Q}
+    {β : Type} {tick : β → Option β} {load : Bool → Entries Q → β} {unit fee : ℕ} {done : β}
+    (gen : Generates M tick load unit)
+    (endRow : ∀ (p : Bool) {e : Entry (Letter Q)} {ys : Entries Q},
+      Short (e :: ys) → e.letter = stop → e.marked = false → stop ∉ letters ys →
+        runFor tick (fee*(e :: ys).length + (2*marks (e :: ys) + p.toNat))
+          (load p (e :: ys)) = some done)
+    (hs : Ready c es) (hh : M.fetch c = none) :
+    runFor tick ((unit + 2*fee)*es.length + answer c) (load c.tape.read es) =
+      some done := by
   have hp := second_stop M c hh
-  have h₁ := advance M hs hp (middle_no_stop c)
+  have h₁ := gen.advance hs hp (middle_no_stop c)
   have hc : ((grammar M).children c.tape.read (broadcast c.state header)).1 = stop := by
     unfold Binary.Machine.fetch at hh
     simp [grammar, children, output, hh]
@@ -91,11 +96,19 @@ theorem simulate_stop (hs : Ready c es) (hh : M.fetch c = none) :
     have hu : stop ∈ clean (letters ys) := mem_filter.mpr ⟨h, rfl⟩
     rw [hs'.2] at hu
     exact not_mem_nil hu
-  have h₂ := terminate (grammar M) mark c.tape.read ht hem.1 hem.2 hn
+  have h₂ := endRow c.tape.read ht hem.1 hem.2 hn
   rw [hl, hm] at h₂
-  rw [show 1216*es.length + answer c =
-      496*es.length + (360*(2*es.length) + (2*number c.tape.right + c.tape.read.toNat))
-      by rw [answer, number]; omega, runFor_add, h₁, Option.bind_some]
+  rw [show (unit + 2*fee)*es.length + answer c =
+      unit*es.length + (fee*(2*es.length) + (2*number c.tape.right + c.tape.read.toNat))
+      by rw [answer, number, Nat.add_mul, Nat.mul_assoc, Nat.mul_left_comm fee]; omega,
+    runFor_add, h₁, Option.bind_some]
   exact h₂
+
+variable [DecidableEq Q]
+
+theorem simulate_stop (hs : Ready c es) (hh : M.fetch c = none) :
+    runFor (target M).tick (1216*es.length + answer c) (state c.tape.read es) =
+      some ⟨17, []⟩ :=
+  (generates M).finish (terminate (grammar M) mark) hs hh
 
 end UTMs.Binary14.Result
