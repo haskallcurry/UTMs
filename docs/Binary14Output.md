@@ -269,7 +269,9 @@ The full [input size](../UTMs/Binary14/Result/Size.lean) includes $514S_0$
 packets for the gap offset and initial data, plus a partial packet for
 the starting phase. Even for a one-state source the program pairs alone
 take $2^{91}$ cells. The numerical example is therefore checked by
-simulation at the packet level and by the unbounded Lean proof.
+simulation at the packet level and by the unbounded Lean proof. The
+[random-access reader](Binary14Access.md) can inspect any part of the
+physical input for this example.
 
 Run these commands from the repository root.
 

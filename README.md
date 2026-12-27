@@ -60,6 +60,8 @@ The program cycles through integers $k$. Each integer consumes a bit from a queu
 
 The general construction is expensive. Even for a one-state source, the program alone occupies $2^{91}$ cells in both the [halting compiler](UTMs/Binary14/Size.lean) and the [output compiler](UTMs/Binary14/Result/Size.lean). The 429-step example uses the queue interpreter directly.
 
+You can [inspect any cell of the output compiler's tape](docs/Binary14Access.md) without expanding it. For example, `lake exe tape14 ---1RA 1 delimiter-8:12` prints `101010110111` across the program boundary. Lean [proves](UTMs/Binary14/Access/Input.lean) that the reader gives the same length and every bit of the full input.
+
 ## A two-state, thirteen-symbol universal Turing machine
 
 Lean verifies that this **two-state, thirteen-symbol Turing machine** simulates every finite-state binary Turing machine with respect to halting. It uses a single tape, blank in both directions outside a finite input, and halts by executing a designated instruction.

@@ -9,3 +9,8 @@ rev = "v4.37.0"
 
 [[lean_lib]]
 name = "UTMs"
+
+[[lean_exe]]
+name = "tape14"
+srcDir = "tools"
+root = "Tape14"
